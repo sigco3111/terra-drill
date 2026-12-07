@@ -36,11 +36,19 @@ button{font-family:inherit;touch-action:manipulation}.up,.chip,.ib{touch-action:
 #chips{position:absolute;left:10px;top:76px;width:calc(100% - 150px);display:flex;flex-wrap:wrap;gap:5px;z-index:1}.chip{border:1px solid;border-radius:14px;background:#14100dd8;padding:3px 9px;font-size:12px;white-space:nowrap}.chip small{opacity:.7}
 #ttitle{position:absolute;left:12px;top:12px;color:#e8c46a;font-size:14px}
 .up small{color:#c9c2ae}
-@media(max-width:560px){#hint{bottom:auto;top:52px;font-size:14px;background:#14100dbb;padding:3px 10px;border-radius:12px}#shop{width:160px;right:6px;bottom:42px}.up{padding:5px 7px;font-size:11px}}
+@media(max-width:560px){#hint{bottom:auto;top:88px;font-size:14px;background:#14100dbb;padding:3px 10px;border-radius:12px}#shop{width:160px;right:6px;bottom:42px}.up{padding:5px 7px;font-size:11px}}
+#achb{position:fixed;left:10px;top:50px;z-index:3;border:1px solid #b8923f;background:#14100dd8;color:#ffe9a8;border-radius:14px;padding:4px 10px;font-size:12px;font-family:inherit}
+#ach{position:fixed;inset:0;background:#0d0a14f4;z-index:7;display:none;overflow-y:auto;padding:12px 12px 40px;color:#e8e2d0}
+#ach h3{margin:0 70px 4px 0;font-size:16px;color:#e8c46a;font-weight:normal}#ach .sm{margin-right:0;font-size:12px;color:#c9c2ae;margin-bottom:10px;line-height:1.5}
+#ach button.cl{position:fixed;right:10px;top:10px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-family:inherit}
+.ar{border:1px solid #4a3e2a;border-radius:8px;padding:7px 9px;margin-bottom:6px;font-size:13px;background:#1a1626}.ar.on{border-color:#e8c46a}.ar small{color:#a9a28e}.ar .bb{height:4px;background:#2c2536;border-radius:2px;margin-top:5px}.ar .bb i{display:block;height:100%;background:#8be07a;border-radius:2px}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(circle,#fff,#ffe9a8 60%,#ffb347)}#flash.go{animation:fl 1s ease-out}@keyframes fl{0%{opacity:.75}100%{opacity:0}}
+#era{position:fixed;left:0;right:0;top:34%;text-align:center;z-index:5;pointer-events:none;opacity:0;font-size:28px;color:#fff3b0;text-shadow:0 2px 0 #000,0 0 14px #ff9a3a}#era small{display:block;font-size:14px;color:#ffe9a8;margin-top:4px}#era.go{animation:er 3.4s ease-out}@keyframes er{0%{opacity:0;transform:scale(.7)}12%{opacity:1;transform:scale(1.08)}20%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="top"><span id="st">1단계 · 붉은 황무지</span><span>광물 <b id="ore">0</b> <small id="aps" style="color:#9bd48a"></small></span></div>
 <div class="bar"><span>지표 녹화 <b id="pct">0%</b></span><div class="meter"><i id="mt"></i></div><span id="sub"></span></div>
+<div id="flash"></div><div id="era"></div><button id="achb">업적</button><div id="ach"></div>
 <div id="shop"></div><div id="tree"><canvas id="tcv"></canvas><div id="ttitle"></div><button id="tclose">닫기</button><button id="tsnd" style="position:absolute;right:10px;top:54px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">소리 켬</button><button id="tinv" style="position:absolute;left:12px;top:40px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">보유 아이템</button><div id="inv"></div><div id="chips"></div><button id="trst" style="position:absolute;right:10px;top:90px;border:1px solid #7a4a3a;background:#14100d;color:#d9a08a;padding:6px 12px;font-size:13px">처음부터</button><div id="tinfo">별을 눌러 아이템을 확인하세요</div></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 <script>
@@ -78,7 +86,8 @@ if(Q.get('total'))S.total=+Q.get('total');
 if(Q.get('ore'))S.ore=+Q.get('ore');
 if(Q.get('gens'))S.g=Q.get('gens').split(',').map(Number);
 // 디버그/테스트 쿼리가 있으면 실제 세이브를 읽기만 하고 절대 쓰지 않는다 (자동저장 포함)
-const DBG=['reset','total','ore','gens','sk','tree','gold','met','test'].some(k=>Q.has(k));
+const DBG=['reset','total','ore','gens','sk','tree','gold','met','test','ms','shock','ach'].some(k=>Q.has(k));
+S.st=S.st||{taps:0,gold:0,met:0};S.ach=S.ach||{};if(Q.get('ms'))S.ms=+Q.get('ms');
 const save=()=>{if(DBG)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 // ---------- 렌더러 ----------
@@ -270,10 +279,10 @@ const gCost=(i,n)=>GENS[i].base*Math.pow(GROW,n)*AG.gc[i];
 const linkM=i=>AG.gl[i]?1+.01*(S.g[i>0?i-1:1]||0):1;
 const msMult=n=>Math.pow(2,MS.filter(m=>n>=m).length);
 const genPS=i=>S.g[i]?S.g[i]*GENS[i].out*msMult(S.g[i])*AG.gm[i]*linkM(i)*PROD*(1+AG.all):0;
-const passive=()=>{let r=0;for(let i=0;i<GENS.length;i++)if(S.g[i])r+=S.g[i]*GENS[i].out*msMult(S.g[i])*AG.gm[i]*linkM(i);return r*PROD*(1+AG.all)};
+const passive=()=>{let r=0;for(let i=0;i<GENS.length;i++)if(S.g[i])r+=S.g[i]*GENS[i].out*msMult(S.g[i])*AG.gm[i]*linkM(i);return r*PROD*(1+AG.all)*achMult()};
 recompute();
 let combo=0,lastTap=0;
-const baseClick=()=>(1+AG.pow)*(1+AG.cmul)*(1+.0002*passive());
+const baseClick=()=>(1+AG.pow)*(1+AG.cmul)*(1+.0002*passive())*achMult();
 function clickValue(){const now=performance.now();combo=(now-lastTap<420)?Math.min(combo+1,30):0;lastTap=now;
  let v=baseClick();const crit=Math.random()<AG.crit;if(crit)v*=AG.critm;return{v:Math.max(1,Math.round(v)),crit}}
 // 녹화율: 총 채굴량 로그 구간(1e3/1e5/1e7/1e10/1e13) x 세계 스킬 비율
@@ -399,7 +408,7 @@ cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch0=0;down=n
 function tap(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,cam);
  if(tryGold(x,y)||tryMeteor(x,y)||tryUnit(x,y))return;ray.setFromCamera(mv,cam);
  if(ray.intersectObject(hit,false).length===0)return;
- const{v,crit}=clickValue();beep(crit?520:180+Math.random()*40,crit?.18:.07,crit?'triangle':'square',crit?.07:.04,.5);S.ore+=v;S.total+=v;drillKick=1;burst(crit?18:7,crit);if(crit&&snd&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
+ S.st.taps++;const{v,crit}=clickValue();beep(crit?520:180+Math.random()*40,crit?.18:.07,crit?'triangle':'square',crit?.07:.04,.5);S.ore+=v;S.total+=v;drillKick=1;burst(crit?18:7,crit);if(crit&&snd&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
  const el=document.createElement('div');el.className='pop'+(crit?' crit':'');el.textContent='+'+fmt(v);el.style.left=(x-18+(Math.random()-.5)*40)+'px';el.style.top=(y-40)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),800);
  $('hint').style.opacity=0;hud();if(!tap.t){tap.t=setTimeout(()=>{tap.t=0;syncShop();save()},250)}}
 
@@ -479,7 +488,7 @@ function spawnGold(){const R=N*.3;for(let t=0;t<40;t++){const a=Math.random()*6.
 function stepGold(dt){if(document.hidden)return;if(goldLife>0){goldLife-=dt;gold.userData.o.rotation.y+=dt*2.2;gold.position.y+=Math.sin(simT*2.5)*dt*.8;const s=goldLife<3?(.5+.5*Math.sin(simT*14)):1;gold.scale.setScalar(Math.max(.01,s));if(goldLife<=0)gold.visible=false}else if(S.total>150){goldNext-=dt;if(goldNext<=0){goldNext=50+Math.random()*50;spawnGold()}}}
 function popText(t,x,y,cls){const el=document.createElement('div');el.className='pop crit';el.textContent=t;el.style.left=(x-60)+'px';el.style.top=y+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),1500)}
 function tryGold(x,y){if(!gold.visible||goldLife<=0)return false;mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,cam);if(ray.intersectObject(goldHit,false).length===0)return false;
- const v=Math.max(passive()*120,baseClick()*120);S.ore+=v;S.total+=v;gold.visible=false;goldLife=0;burst(30,true);beep(660,.3,'triangle',.08);setTimeout(()=>beep(990,.3,'triangle',.07),100);setTimeout(()=>beep(1480,.4,'triangle',.06),220);popText('황금 결정! +'+fmt(v),x,y-50);hud();save();return true}
+ const v=Math.max(passive()*120,baseClick()*120);S.ore+=v;S.st.gold++;S.total+=v;gold.visible=false;goldLife=0;burst(30,true);beep(660,.3,'triangle',.08);setTimeout(()=>beep(990,.3,'triangle',.07),100);setTimeout(()=>beep(1480,.4,'triangle',.06),220);popText('황금 결정! +'+fmt(v),x,y-50);hud();save();return true}
 // 유성우: 몇 초 동안 떨어지는 유성을 땅에 닿기 전에 탭하면 보너스
 const mets=[];for(let i=0;i<6;i++){const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.1,0),new THREE.MeshStandardMaterial({color:0xff7a3a,emissive:0xff4a10,emissiveIntensity:2,roughness:.6})));const t=new THREE.Mesh(new THREE.CylinderGeometry(.05,.7,9,6,1,true),new THREE.MeshBasicMaterial({color:0xffb060,transparent:true,opacity:.4,depthWrite:false,blending:THREE.AdditiveBlending}));t.position.y=5;g.add(t);const hs=new THREE.Mesh(new THREE.SphereGeometry(3.6,6,5),new THREE.MeshBasicMaterial({visible:false}));g.add(hs);g.userData={hs,t:-1,delay:0,ty:0};g.scale.setScalar(2.2);g.visible=false;sc.add(g);mets.push(g)}
 let metNext=150+Math.random()*90;
@@ -489,16 +498,56 @@ function stepMeteors(dt){if(document.hidden)return;let act=false;for(const g of 
 function tryUnit(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,cam);let best=null,bd=1e9;for(const d of drones){const u=d.userData;if(u.cd>simT)continue;const p=d.position.clone().sub(ray.ray.origin);const t=p.dot(ray.ray.direction);if(t<=0)continue;const dist2=p.addScaledVector(ray.ray.direction,-t).length();if(dist2<3.2&&t<bd){bd=t;best=d}}
  if(!best)return false;best.userData.cd=simT+1.2;best.userData.hop=1;const v=baseClick()*4;S.ore+=v;S.total+=v;beep(500+best.userData.k*40,.12,'triangle',.06);dust(best.position.x,best.position.y-1,best.position.z,6);popText('+'+fmt(v),x,y-30);hud();return true}
 function tryMeteor(x,y){for(const g of mets){if(!g.visible||g.userData.t<0)continue;mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,cam);if(ray.intersectObject(g.userData.hs,false).length===0)continue;
- const v=Math.max(passive()*25,baseClick()*25);S.ore+=v;S.total+=v;g.visible=false;g.userData.t=-1;dust(g.position.x,g.position.y,g.position.z,10);beep(740+Math.random()*300,.2,'triangle',.07);popText('유성 +'+fmt(v),x,y-40);hud();return true}return false}
+ const v=Math.max(passive()*25,baseClick()*25);S.ore+=v;S.st.met++;S.total+=v;g.visible=false;g.userData.t=-1;dust(g.position.x,g.position.y,g.position.z,10);beep(740+Math.random()*300,.2,'triangle',.07);popText('유성 +'+fmt(v),x,y-40);hud();return true}return false}
+
+// ---------- 업적 / 시대 (장기 목표) ----------
+const ACH=[];const A=(id,name,desc,cur,tar)=>ACH.push({id,name,desc,cur,tar});
+['첫 삽','광부 수습','현장 소장','광산 사장','채굴 재벌','행성 개발자','궤도 사업가','은하 채굴왕','우주 건축가','테라포머'].forEach((n,i)=>A('t'+(i+3),n,'누적 광물 '+fmt(Math.pow(10,i+3)),()=>S.total,Math.pow(10,i+3)));
+[[100,'첫 손맛'],[1000,'손목 단련'],[10000,'드릴 장인']].forEach(([t,n])=>A('k'+t,n,'드릴 '+t.toLocaleString()+'번 탭',()=>S.st.taps,t));
+[[5,'반짝 수집가'],[25,'황금 눈'],[100,'황금 사냥꾼']].forEach(([t,n])=>A('g'+t,n,'황금 결정 '+t+'개 수집',()=>S.st.gold,t));
+[[5,'별똥 사냥꾼'],[25,'유성 저격수'],[100,'하늘 지킴이']].forEach(([t,n])=>A('m'+t,n,'유성 '+t+'개 격추',()=>S.st.met,t));
+[[3,'작은 광산'],[6,'중견 기업'],[10,'풀 라인업']].forEach(([t,n])=>A('u'+t,n,'유닛 '+t+'종 보유',()=>S.g.filter(x=>x>0).length,t));
+[[50,'레벨 업'],[200,'레벨 마스터'],[500,'레벨 전설']].forEach(([t,n])=>A('l'+t,n,'유닛 레벨 합계 '+t,()=>S.g.reduce((a,b)=>a+b,0),t));
+[[20,'스킬 견습'],[50,'스킬 숙련'],[100,'스킬 달인'],[SK.length,'스킬 도감 완성']].forEach(([t,n])=>A('s'+t,n,'스킬 '+t+'개 해금',()=>Object.keys(S.sk).length,t));
+[[33,'이끼의 시작'],[66,'숲의 시작'],[99.9,'푸른 행성']].forEach(([t,n])=>A('f'+t,n,'지표 녹화 '+(t>99?100:Math.round(t))+'%',()=>frac()*100,t));
+const ERAN=['여명','새싹','푸른 숨','깊은 뿌리','구름 위','궤도','성운','은하','테라'];
+function eraOf(){return Math.max(0,Math.min(9,(S.ms||0)-3))}
+function achMult(){const n=S.ach?Object.keys(S.ach).length:0;return 1+.02*n+.05*eraOf()}
+function achCheck(){const got=[];for(const a of ACH){if(!S.ach[a.id]&&a.cur()>=a.tar)got.push(a)}
+ if(!got.length)return;for(const a of got)S.ach[a.id]=1;
+ if(got.length>3){popText('업적 '+got.length+'개 달성 (+'+got.length*2+'%)',innerWidth/2,150)}
+ else got.forEach((a,i)=>setTimeout(()=>{popText('업적: '+a.name+' (+2%)',innerWidth/2,150+i*34)},i*500));
+ beep(880,.2,'triangle',.06);setTimeout(()=>beep(1175,.25,'triangle',.06),120);achBtn();hud();save()}
+function achBtn(){const n=Object.keys(S.ach).length;$('achb').textContent='업적 '+n+'/'+ACH.length+' · 보너스 +'+Math.round((achMult()-1)*100)+'%'}
+function achOpen(){const n=Object.keys(S.ach).length,e=eraOf();let h='<button class="cl" id="achx">닫기</button><h3>업적과 시대</h3><div class="sm">업적 '+n+'/'+ACH.length+' (개당 전체 수익 +2%) · 시대 '+e+'/9'+(e?' · '+ERAN[e-1]:'')+' (단계당 +5%) · 현재 총 보너스 +'+Math.round((achMult()-1)*100)+'%<br>누적 광물이 1만, 10만, 100만...을 넘을 때마다 새 시대가 열리고 섬 주위에 빛나는 궤도 구슬이 늘어납니다.</div>';
+ for(const a of ACH){const on=!!S.ach[a.id],c=Math.min(a.tar,a.cur());h+='<div class="ar'+(on?' on':'')+'"><b>'+(on?'✔ ':'')+a.name+'</b> <small>'+a.desc+'</small>'+(on?'':'<div class="bb"><i style="width:'+(c/a.tar*100)+'%"></i></div>')+'</div>'}
+ $('ach').innerHTML=h;$('ach').style.display='block';$('achx').addEventListener('click',()=>{$('ach').style.display='none'})}
+$('achb').addEventListener('pointerdown',e=>{e.stopPropagation()});$('achb').addEventListener('click',achOpen);achBtn();if(Q.get('ach'))setTimeout(()=>{achCheck();achOpen()},500);
+// 시대 연출: 궤도 구슬(지속) + 충격파/섬광/흔들림(승급 순간)
+const ORN=360,orp=new Float32Array(ORN*3),orc=new Float32Array(ORN*3),oru=[];
+for(let i=0;i<ORN;i++){const a=hash(i,31,1)*6.283,r=N*(.28+hash(i,32,1)*.22),y=base+5+hash(i,33,1)*N*.16;oru.push({a,r,y,sp:.04+hash(i,34,1)*.05});const c=new THREE.Color().setHSL(.08+hash(i,35,1)*.75,.8,.65);orc[i*3]=c.r;orc[i*3+1]=c.g;orc[i*3+2]=c.b}
+const org=new THREE.BufferGeometry();org.setAttribute('position',new THREE.BufferAttribute(orp,3));org.setAttribute('color',new THREE.BufferAttribute(orc,3));org.setDrawRange(0,0);
+const orbs=new THREE.Points(org,new THREE.PointsMaterial({size:1.8,vertexColors:true,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));orbs.frustumCulled=false;sc.add(orbs);
+const bloom0=bloom.strength;
+function stepEra(dt){const e=eraOf(),n=Math.min(ORN,e*40);org.setDrawRange(0,n);if(n){for(let i=0;i<n;i++){const o=oru[i];o.a+=o.sp*dt;orp[i*3]=Math.cos(o.a)*o.r;orp[i*3+1]=o.y+Math.sin(simT*.8+i)*.8;orp[i*3+2]=Math.sin(o.a)*o.r}org.attributes.position.needsUpdate=true}
+ bloom.strength=bloom0+e*.025;
+ for(let k=shocks.length-1;k>=0;k--){const s=shocks[k];s.t+=dt;const p=Q.get('shock')?+Q.get('shock'):s.t/2.4;if(s.t<s.d&&!Q.get('shock')){s.m.visible=false;continue}s.m.visible=true;const q=Q.get('shock')?p:(s.t-s.d)/2.4;if(q>=1){sc.remove(s.m);shocks.splice(k,1);continue}s.m.scale.setScalar(2+q*N*.95);s.m.material.opacity=(1-q)*.9}
+ if(shakeT>0){shakeT-=dt;setCam();if(shakeT>0){const a=shakeT*.9;cam.position.x+=(Math.random()-.5)*a;cam.position.y+=(Math.random()-.5)*a;cam.position.z+=(Math.random()-.5)*a}}}
+const shocks=[];let shakeT=0;
+function fireEra(m){const e=Math.min(9,m-3),nm=ERAN[e-1],col=new THREE.Color().setHSL((.08+e*.09)%1,.85,.6);
+ for(let k=0;k<2;k++){const g=new THREE.RingGeometry(.86,1,72),mt=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}),mesh=new THREE.Mesh(g,mt);mesh.rotation.x=-Math.PI/2;mesh.position.set(0,base+1.2,0);sc.add(mesh);shocks.push({m:mesh,t:0,d:k*.45})}
+ const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shakeT=.9;
+ const el=$('era');el.innerHTML='시대 '+e+' · '+nm+'<small>누적 '+fmt(Math.pow(10,m))+' 달성 · 전체 수익 +5%</small>';el.classList.remove('go');void el.offsetWidth;el.classList.add('go');
+ [392,523,659,784,1047,1319].forEach((fq,i)=>setTimeout(()=>beep(fq,.35,'triangle',.07),i*120));burst(60,true);achBtn();hud();save()}
 // ---------- 루프 ----------
 let SHN=3,qLvl=0,lowN=0;let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps');if(Q.get('fps'))fpsEl.style.display='block';
-let simT=0,autoT=0;
+let simT=0,autoT=0,achT=2;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;simT+=dt;
  drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
  for(const d of drones){stepUnit(d,dt);unitPop(d,d.userData.k,dt)}
  {const pa=passive(),ac=AG.auto*baseClick();const rate=pa+ac;if(rate>0&&!document.hidden){const g=rate*dt;S.ore+=g;S.total+=g;autoT+=dt;if(autoT>.5){autoT=0;if(AG.auto>0||pa>0)burst(2,false);hud();syncShop()}}}
- {const m=S.total>=1?Math.floor(Math.log10(S.total)):0;if(S.ms===undefined)S.ms=m;else if(m>S.ms&&m>=3){S.ms=m;popText('누적 '+fmt(Math.pow(10,m))+' 달성!',innerWidth/2,110);[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle',.07),i*110));burst(26,true)}else if(m>S.ms)S.ms=m}
- stepParticles(dt);stepWorld(dt,simT);stepGold(dt);stepMeteors(dt);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
+ {const m=S.total>=1?Math.floor(Math.log10(S.total)):0;if(S.ms===undefined)S.ms=m;else if(m>S.ms&&m>=3){S.ms=m;if(m>=4)fireEra(m);else{popText('누적 '+fmt(Math.pow(10,m))+' 달성!',innerWidth/2,110);[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle',.07),i*110));burst(26,true)}}else if(m>S.ms)S.ms=m}
+ achT-=dt;if(achT<=0){achT=1;achCheck()}stepEra(dt);stepParticles(dt);stepWorld(dt,simT);stepGold(dt);stepMeteors(dt);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  r.info.autoReset=false;r.info.reset();comp.render();
  if(frames%SHN===0)r.shadowMap.needsUpdate=true;frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+(r.info.render.triangles/1000|0)+'k tri · '+r.info.render.calls+' calls/frame · props '+props.length+' · 상자 '+(N*N+bodyCount);window.__fps=f;if(!document.hidden&&!Q.get('noauto')){if(f<26)lowN++;else lowN=Math.max(0,lowN-1);if(lowN>=3&&qLvl<2){qLvl++;lowN=0;if(qLvl===1){SHN=6}else{const p2=Math.max(.6,r.getPixelRatio()*.8);r.setPixelRatio(p2);comp.setPixelRatio(p2);r.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight)}window.__q=qLvl}}}}
 requestAnimationFrame(loop);window.__ready=true;const drillScreen=()=>{const v=new THREE.Vector3();hit.getWorldPosition(v);v.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
@@ -512,7 +561,7 @@ if(Q.get('sk')){for(const id of Q.get('sk').split(','))if(BYID[id])S.sk[id]=1;re
 if(Q.get('tz')){tv.z=+Q.get('tz');tv.y=+(Q.get('ty')||-420)}
 if(Q.get('tree')){const n=+Q.get('tree');for(let g=0;g<n;g++){const s=nextSkill();if(!s)break;S.sk[s.id]=1}recompute();S.ore=3000;syncShop();openTree();const nn=nextSkill();if(nn)showInfo(nn.id);if(Q.get('inv'))showInv()}
 if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*.5);return S.ore===n})();out.missIgnored=miss;
- const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
+ const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;{const t0=S.total,m0=S.ms;S.total=1e6;achCheck();out.achN=Object.keys(S.ach).length;out.achMult=achMult();out.eraN=eraOf();S.total=t0;S.ms=m0}out.totalGrew=S.total>0;
  S.ore=1e9;const n0=Object.keys(S.sk).length;out.lockedBlocked=!buySkill('mine4');out.b1=buySkill('mine1');out.b2=buySkill('mine2');out.b3=buySkill('mine3');out.b4=buySkill('mine4');out.pow=AG.pow;out.skills=Object.keys(S.sk).length-n0;out.count=SK.length;
  S.ore=1e6;buyGen(0);buyGen(0);out.gens=S.g[0];out.passive=+passive().toFixed(3);S.ore=0;buyGen(5);out.genBlocked=S.g[5]===0;
  let g=0;while(g++<400){const s=nextSkill();if(!s)break;S.ore=1e16;buySkill(s.id)}out.allBought=Object.keys(S.sk).length===SK.length;out.drones=drones.length;{const d0=drones[0];if(d0){d0.updateMatrixWorld(true);const q=d0.position.clone().project(cam);const n1=S.ore;out.unitOk=tryUnit((q.x+1)/2*innerWidth,(1-q.y)/2*innerHeight)&&S.ore>n1}}
