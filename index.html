@@ -403,9 +403,15 @@ document.addEventListener('visibilitychange',save);
 
 // ---------- 스킬로 열리는 하늘/생명 연출 ----------
 const WLD=new THREE.Group();sc.add(WLD);
-const cloudM=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x555560});const clouds=new THREE.Group();
-for(let c=0;c<Math.round(10*N/96);c++){const g=new THREE.Group();const n=3+Math.floor(hash(c,5,5)*3);for(let k=0;k<n;k++){const m=new THREE.Mesh(new THREE.BoxGeometry(6+hash(c,k,1)*6,2.2,4+hash(c,k,2)*4),cloudM);m.position.set(k*5-n*2.5,hash(c,k,3)*1.5,hash(c,k,4)*4);g.add(m)}
- g.position.set((hash(c,1,9)-.5)*N*1.4,N*.38+hash(c,2,9)*N*.12,(hash(c,3,9)-.5)*N*1.4);clouds.add(g)}
+const clouds=new THREE.Group();
+{const U=3.2,cg=new THREE.BoxGeometry(U,U*.8,U),cm=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xb4b8c8});const tmp=new THREE.Matrix4(),col=new THREE.Color();
+for(let c=0;c<Math.round(12*N/96);c++){const cells=[];const w=3+Math.floor(hash(c,5,5)*4),d=2+Math.floor(hash(c,6,6)*3);
+ for(let x=0;x<w;x++)for(let z=0;z<d;z++){const ex=(x-(w-1)/2)/(w/2),ez=(z-(d-1)/2)/(d/2);const r=ex*ex+ez*ez;if(r<=1.05+hash(c,x,z)*.25)cells.push([x,0,z,r])}
+ const lv2=cells.filter(q=>q[3]<.55&&hash(c,q[0]+9,q[2]+3)>.2).map(q=>[q[0],1,q[2],q[3]]);const lv3=lv2.filter(q=>q[3]<.2&&hash(c,q[0]+4,q[2]+8)>.3).map(q=>[q[0],2,q[2],q[3]]);
+ const all=cells.concat(lv2,lv3);const im=new THREE.InstancedMesh(cg,cm,all.length);
+ all.forEach((q,i)=>{tmp.makeTranslation((q[0]-(w-1)/2)*U,q[1]*U*.8,(q[2]-(d-1)/2)*U);im.setMatrixAt(i,tmp);col.setHex(q[1]===0?0xd6deee:q[1]===1?0xf0f4fb:0xffffff);im.setColorAt(i,col)});
+ const g=new THREE.Group();g.add(im);g.scale.setScalar(.9+hash(c,7,7)*.9);g.rotation.y=hash(c,8,8)>.5?0:Math.PI/2;
+ g.position.set((hash(c,1,9)-.5)*N*1.4,N*.38+hash(c,2,9)*N*.12,(hash(c,3,9)-.5)*N*1.4);clouds.add(g)}}
 clouds.visible=false;WLD.add(clouds);
 const RN=1800;const rg=new THREE.BufferGeometry();const rp=new Float32Array(RN*3);for(let i=0;i<RN;i++){rp[i*3]=(Math.random()-.5)*N;rp[i*3+1]=Math.random()*N*.5;rp[i*3+2]=(Math.random()-.5)*N}
 rg.setAttribute('position',new THREE.BufferAttribute(rp,3));const rain=new THREE.Points(rg,new THREE.PointsMaterial({color:0xbfe6ff,size:.35,transparent:true,opacity:.7,depthWrite:false}));rain.visible=false;rain.frustumCulled=false;WLD.add(rain);
