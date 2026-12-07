@@ -24,8 +24,11 @@ button{font-family:inherit}
 #tree{position:fixed;inset:0;z-index:8;background:#0b0a12ee;display:none}
 #tree canvas{width:100%;height:100%;touch-action:none;display:block}
 #tclose{position:absolute;right:10px;top:10px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:8px 14px;font-size:14px}
-#tinfo{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;background:#14100df0;border-top:1px solid #b8923f;color:#e8e2d0;font-size:13px;line-height:1.5;min-height:92px}
+#tinfo{position:absolute;left:0;right:0;bottom:0;padding:12px 12px 14px;background:linear-gradient(#1a1626f2,#0d0a14f8);border-top:1px solid #b8923f;color:#e8e2d0;font-size:13px;line-height:1.5;min-height:92px}
 #tinfo b{color:#e8c46a;font-size:15px}#tbuy{float:right;border:1px solid #ffe9a8;background:#3a2c14;color:#ffe9a8;padding:8px 16px;font-size:14px}#tbuy:disabled{opacity:.4}
+#inv{position:absolute;left:10px;right:10px;top:80px;bottom:140px;overflow:auto;background:#14100df5;border:1px solid #b8923f;display:none;padding:8px;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;z-index:2}
+#inv[style*="block"]{display:grid!important}.ib{border:2px solid;border-radius:8px;background:#1d1830;padding:4px;text-align:center;font-size:10px;line-height:1.2}.ib img{width:44px;height:44px;display:block;margin:0 auto 2px}
+.ti{width:54px;height:54px;border:2px solid;border-radius:10px;background:#1d1830;padding:3px;float:left;margin-right:10px}.tn{margin-bottom:2px}.tw{color:#8be07a}
 #ttitle{position:absolute;left:12px;top:12px;color:#e8c46a;font-size:14px}
 .up small{color:#c9c2ae}
 @media(max-width:560px){#shop{width:160px;right:6px;bottom:42px}.up{padding:5px 7px;font-size:11px}}
@@ -33,7 +36,7 @@ button{font-family:inherit}
 <canvas id="c"></canvas>
 <div class="top"><span id="st">1단계 · 붉은 황무지</span><span>광물 <b id="ore">0</b></span></div>
 <div class="bar"><span>지표 녹화 <b id="pct">0%</b></span><div class="meter"><i id="mt"></i></div><span id="sub"></span></div>
-<div id="shop"></div><div id="tree"><canvas id="tcv"></canvas><div id="ttitle"></div><button id="tclose">닫기</button><button id="tsnd" style="position:absolute;right:10px;top:54px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">소리 켬</button><button id="trst" style="position:absolute;right:10px;top:90px;border:1px solid #7a4a3a;background:#14100d;color:#d9a08a;padding:6px 12px;font-size:13px">처음부터</button><div id="tinfo">노드를 눌러 보세요</div></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
+<div id="shop"></div><div id="tree"><canvas id="tcv"></canvas><div id="ttitle"></div><button id="tclose">닫기</button><button id="tsnd" style="position:absolute;right:10px;top:54px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">소리 켬</button><button id="tinv" style="position:absolute;left:12px;top:40px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">보유 아이템</button><div id="inv"></div><button id="trst" style="position:absolute;right:10px;top:90px;border:1px solid #7a4a3a;background:#14100d;color:#d9a08a;padding:6px 12px;font-size:13px">처음부터</button><div id="tinfo">별을 눌러 아이템을 확인하세요</div></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 <script>window.addEventListener('error',e=>{window.__err=String(e.message)})</script>
 <script type="module">
@@ -45,7 +48,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {SK,BYID,BR,WORLD} from './skills.js';
+import {SK,BYID,BR,WORLD,RAR} from './skills.js';
 import {VignetteShader} from 'three/addons/shaders/VignetteShader.js';
 
 const Q=new URLSearchParams(location.search);
@@ -239,7 +242,7 @@ function buySkill(id){const s=BYID[id];if(!s||!avail(s)||S.ore<s.cost)return fal
 function nextSkill(){let b=null;for(const s of SK)if(avail(s)&&(!b||s.cost<b.cost))b=s;return b}
 function syncShop(){const el=$('shop');el.innerHTML='';const s=nextSkill();const n=Object.keys(S.sk).length;
  const d=document.createElement('div');d.className='up'+(s&&S.ore>=s.cost?' can':' off');
- d.innerHTML=s?'<b>다음 스킬 · '+s.name+'</b> <span>'+fmt(s.cost)+'</span><br><small>'+s.txt+'</small>':'<b>모든 스킬 완료</b>';
+ d.innerHTML=s?'<b>다음 · '+s.item+'</b> <span>'+fmt(s.cost)+'</span><br><small>'+s.txt+'</small>':'<b>모든 스킬 완료</b>';
  d.addEventListener('pointerdown',e=>{e.stopPropagation();if(s)buySkill(s.id)});el.appendChild(d);
  const t=document.createElement('div');t.className='up can';t.innerHTML='<b>스킬 트리 '+n+'/'+SK.length+'</b>';t.addEventListener('pointerdown',e=>{e.stopPropagation();openTree()});el.appendChild(t)}
 function stageOf(f){return f<.33?['1단계 · 붉은 황무지','드릴을 눌러 광물을 모으세요']:f<.66?['2단계 · 이끼와 호수','땅이 푸르게 변하고 있어요']:f<.999?['3단계 · 숲','숲이 번지는 중']:['4단계 · 푸른 행성','완성. 계속 채굴해도 좋아요']}
@@ -278,25 +281,41 @@ let rstArm=0;$('trst').addEventListener('click',()=>{const n=Date.now();if(n-rst
 
 // ---------- 스킬 트리 UI (별자리 지도) ----------
 const NP={};{BR.forEach((b,bi)=>{const a=bi*Math.PI/3-Math.PI/2;for(let k=1;k<=24;k++){const r=70+k*36,sw=Math.sin(k*.9+bi)*16;const ca=Math.cos(a),sa=Math.sin(a);NP[b.id+k]=[ca*r-sa*sw,sa*r+ca*sw]}})}
-const tc=$('tcv'),tx=tc.getContext('2d');let tv={x:0,y:0,z:.55},tsel=null,tdrag=null,tp=new Map(),tpinch=0,tz0=1;
+const tc=$('tcv'),tx=tc.getContext('2d');let tv={x:0,y:0,z:.7},tsel=null,tdrag=null,tp=new Map(),tpinch=0,tz0=1;
 document.fonts&&document.fonts.load('13px G','채굴').then(()=>drawTree());
 function openTree(){$('tree').style.display='block';resizeTree();drawTree()}
 function resizeTree(){const d=Math.min(2,devicePixelRatio||1);tc.width=innerWidth*d;tc.height=innerHeight*d;tc._d=d}
+$('tinv').addEventListener('click',showInv);
 $('tclose').addEventListener('click',()=>{$('tree').style.display='none'});
 function w2s(p){return[(p[0]-tv.x)*tv.z+innerWidth/2,(p[1]-tv.y)*tv.z+innerHeight/2]}
-function drawTree(){if($('tree').style.display!=='block')return;const d=tc._d||1;tx.setTransform(d,0,0,d,0,0);tx.clearRect(0,0,innerWidth,innerHeight);
- tx.lineWidth=1.5;for(const s of SK){const p=w2s(NP[s.id]);for(const r of s.req){const q=w2s(NP[r]);tx.strokeStyle=owned(s.id)?BR[s.bi].color:owned(r)?'#ffe9a8aa':'#ffffff22';tx.beginPath();tx.moveTo(q[0],q[1]);tx.lineTo(p[0],p[1]);tx.stroke()}}
- const R=Math.max(5,13*tv.z);for(const s of SK){const p=w2s(NP[s.id]);if(p[0]<-30||p[1]<-30||p[0]>innerWidth+30||p[1]>innerHeight+30)continue;const c=BR[s.bi].color,o=owned(s.id),a=avail(s);
-  tx.beginPath();tx.arc(p[0],p[1],R,0,6.283);tx.fillStyle=o?c:a?'#1a1620':'#100e16';tx.fill();tx.lineWidth=a?3:1.5;tx.strokeStyle=o?'#fff':a?(S.ore>=s.cost?'#ffe9a8':c):'#ffffff33';tx.stroke();
-  if(s.world){tx.fillStyle=o?'#000':'#9bd48a';tx.font=(R*1.1)+'px G,sans-serif';tx.textAlign='center';tx.textBaseline='middle';tx.fillText('✿',p[0],p[1]+1)}
-  if(tv.z>.9){tx.fillStyle=o?'#fff':'#aaa';tx.font='11px G,sans-serif';tx.textAlign='center';tx.textBaseline='top';tx.fillText(s.name,p[0],p[1]+R+3)}
-  if(tsel===s.id){tx.beginPath();tx.arc(p[0],p[1],R+6,0,6.283);tx.strokeStyle='#fff';tx.lineWidth=1;tx.stroke()}}
- tx.fillStyle='#fff';tx.font='13px G,sans-serif';tx.textAlign='center';BR.forEach((b,bi)=>{const p=w2s([Math.cos(bi*Math.PI/3-Math.PI/2)*40,Math.sin(bi*Math.PI/3-Math.PI/2)*40]);tx.fillStyle=b.color;tx.fillText(b.name,p[0],p[1])});
- $('ttitle').textContent='스킬 '+Object.keys(S.sk).length+'/'+SK.length+' · 광물 '+fmt(S.ore)}
-function showInfo(id){tsel=id;const s=BYID[id];const o=owned(id),a=avail(s);
- const reqTxt=s.req.filter(r=>!owned(r)).map(r=>BYID[r].name).join(', ');
- $('tinfo').innerHTML='<button id="tbuy" '+((!a||S.ore<s.cost)?'disabled':'')+'>'+(o?'보유 중':'구매 '+fmt(s.cost))+'</button><b>'+s.name+'</b> <small>'+BR[s.bi].name+'</small><br>'+s.txt+(s.world?'<br>🌱 '+s.world:'')+(!o&&reqTxt?'<br><small>필요: '+reqTxt+'</small>':'');
- const b=$('tbuy');b.disabled=o||!a||S.ore<s.cost;b.addEventListener('click',()=>{if(buySkill(id))showInfo(id)});drawTree()}
+const ICO={};const icoOf=s=>{let m=ICO[s.icon];if(!m){m=ICO[s.icon]=new Image();m.onload=()=>drawTree();m.src='assets/icons/'+s.icon+'.png'}return m};
+const STARS=Array.from({length:140},(_,i)=>[hash(i,1,77)*2400-1200,hash(i,2,77)*2400-1200,hash(i,3,77)*1.4+.4]);
+function drawTree(){if($('tree').style.display!=='block')return;const d=tc._d||1;tx.setTransform(d,0,0,d,0,0);const W=innerWidth,Hh=innerHeight;
+ const g=tx.createRadialGradient(W/2,Hh/2,20,W/2,Hh/2,Math.max(W,Hh)*.8);g.addColorStop(0,'#1b1830');g.addColorStop(1,'#07060d');tx.fillStyle=g;tx.fillRect(0,0,W,Hh);
+ tx.fillStyle='#ffffff';for(const s of STARS){const p=w2s([s[0]*.6,s[1]*.6]);tx.globalAlpha=.25+.35*s[2]/1.8;tx.fillRect(p[0],p[1],s[2],s[2])}tx.globalAlpha=1;
+ // 계통별 은은한 후광
+ BR.forEach((b,bi)=>{const a=bi*Math.PI/3-Math.PI/2;const p=w2s([Math.cos(a)*520,Math.sin(a)*520]);const r=380*tv.z;const gg=tx.createRadialGradient(p[0],p[1],0,p[0],p[1],r);gg.addColorStop(0,b.color+'28');gg.addColorStop(1,b.color+'00');tx.fillStyle=gg;tx.fillRect(p[0]-r,p[1]-r,r*2,r*2)});
+ tx.lineCap='round';for(const s of SK){const p=w2s(NP[s.id]);for(const r of s.req){const q=w2s(NP[r]);const on=owned(s.id),half=owned(r);tx.strokeStyle=on?BR[s.bi].color:half?'#ffe9a8':'#ffffff1a';tx.lineWidth=on?3.2*Math.min(1.4,tv.z+.4):half?2:1.2;tx.globalAlpha=on?.9:half?.8:1;if(on){tx.shadowColor=BR[s.bi].color;tx.shadowBlur=8}tx.beginPath();tx.moveTo(q[0],q[1]);tx.lineTo(p[0],p[1]);tx.stroke();tx.shadowBlur=0;tx.globalAlpha=1}}
+ const R=Math.max(6,21*tv.z);for(const s of SK){const p=w2s(NP[s.id]);if(p[0]<-40||p[1]<-40||p[0]>W+40||p[1]>Hh+40)continue;const c=BR[s.bi].color,o=owned(s.id),a=avail(s),rc=RAR[s.rar][1],can=a&&S.ore>=s.cost;
+  const rr=s.rar===4?R*1.2:R;
+  if(o||can){tx.shadowColor=o?rc:'#ffe9a8';tx.shadowBlur=o?12:16}
+  tx.beginPath();tx.arc(p[0],p[1],rr,0,6.283);const fg=tx.createRadialGradient(p[0],p[1]-rr*.4,1,p[0],p[1],rr);fg.addColorStop(0,o?'#3a3350':'#26212f');fg.addColorStop(1,o?'#15111f':'#0e0c14');tx.fillStyle=fg;tx.fill();tx.shadowBlur=0;
+  tx.lineWidth=o?3:a?2.4:1.2;tx.strokeStyle=o?rc:can?'#ffe9a8':a?c:'#ffffff2a';tx.stroke();
+  if(tv.z>.45){const im=icoOf(s);if(im.complete&&im.naturalWidth){tx.globalAlpha=o?1:a?.75:.22;const z=rr*1.35;tx.drawImage(im,p[0]-z/2,p[1]-z/2,z,z);tx.globalAlpha=1}}
+  if(s.world){tx.beginPath();tx.arc(p[0]+rr*.75,p[1]-rr*.75,Math.max(3,rr*.22),0,6.283);tx.fillStyle='#8be07a';tx.fill()}
+  if(tv.z>.85){tx.fillStyle=o?'#f3ecd8':a?'#c9c2ae':'#6d6878';tx.font=Math.max(10,11*Math.min(1.3,tv.z))+'px G,sans-serif';tx.textAlign='center';tx.textBaseline='top';tx.fillText(s.item,p[0],p[1]+rr+4)}
+  if(tsel===s.id){tx.beginPath();tx.arc(p[0],p[1],rr+7,0,6.283);tx.strokeStyle='#fff';tx.lineWidth=1.5;tx.setLineDash([4,4]);tx.stroke();tx.setLineDash([])}}
+ // 허브
+ const hc=w2s([0,0]);tx.beginPath();tx.arc(hc[0],hc[1],34*tv.z,0,6.283);tx.fillStyle='#1d1830';tx.fill();tx.strokeStyle='#e8c46a';tx.lineWidth=2;tx.stroke();tx.fillStyle='#e8c46a';tx.font=Math.max(10,13*tv.z)+'px G,sans-serif';tx.textAlign='center';tx.textBaseline='middle';tx.fillText('테라',hc[0],hc[1]);
+ BR.forEach((b,bi)=>{const a=bi*Math.PI/3-Math.PI/2;const p=w2s([Math.cos(a)*(44),Math.sin(a)*44]);tx.fillStyle=b.color;tx.font=Math.max(9,11*tv.z)+'px G,sans-serif';tx.fillText(b.name,p[0]+Math.cos(a)*26*tv.z,p[1]+Math.sin(a)*26*tv.z)});
+ const n=Object.keys(S.sk).length;$('ttitle').innerHTML='아이템 <b>'+n+'</b>/'+SK.length+' · 광물 <b>'+fmt(S.ore)+'</b>'}
+function showInfo(id){tsel=id;const s=BYID[id];const o=owned(id),a=avail(s);const rc=RAR[s.rar];
+ const reqTxt=s.req.filter(r=>!owned(r)).map(r=>BYID[r].item).join(', ');
+ $('tinfo').innerHTML='<img src="assets/icons/'+s.icon+'.png" class="ti" style="border-color:'+rc[1]+'"><button id="tbuy"></button><div class="tn"><b>'+s.item+'</b> <small style="color:'+rc[1]+'">'+rc[0]+' · '+BR[s.bi].name+'</small></div><div class="td">'+s.name+' · '+s.txt+(s.world?'<br><span class="tw">🌱 '+s.world+'</span>':'')+(!o&&reqTxt?'<br><small>먼저 필요: '+reqTxt+'</small>':'')+'</div>';
+ const b=$('tbuy');b.textContent=o?'보유 중':'구매 '+fmt(s.cost);b.disabled=o||!a||S.ore<s.cost;b.addEventListener('click',()=>{if(buySkill(id))showInfo(id)});drawTree()}
+function showInv(){const el=$('inv');if(el.style.display==='block'){el.style.display='none';return}el.innerHTML='';const own=SK.filter(s=>owned(s.id));
+ if(!own.length)el.innerHTML='<p style="padding:12px;color:#aaa">아직 얻은 아이템이 없습니다. 스킬을 구매하면 아이템을 얻습니다.</p>';
+ for(const s of own){const d=document.createElement('div');d.className='ib';d.style.borderColor=RAR[s.rar][1];d.innerHTML='<img src="assets/icons/'+s.icon+'.png"><span>'+s.item+'</span>';d.addEventListener('click',()=>{el.style.display='none';const p=NP[s.id];tv.x=p[0];tv.y=p[1];tv.z=Math.max(tv.z,1);showInfo(s.id)});el.appendChild(d)}el.style.display='block'}
 function hitNode(x,y){let best=null,bd=1e9;const R=Math.max(14,16*tv.z);for(const s of SK){const p=w2s(NP[s.id]);const dd=Math.hypot(p[0]-x,p[1]-y);if(dd<R&&dd<bd){bd=dd;best=s.id}}return best}
 tc.addEventListener('wheel',e=>{e.preventDefault();tv.z=Math.max(.25,Math.min(2.5,tv.z*(1-e.deltaY*.001)));drawTree()},{passive:false});
 tc.addEventListener('pointerdown',e=>{tp.set(e.pointerId,[e.clientX,e.clientY]);if(tp.size===2){const[a,b]=[...tp.values()];tpinch=Math.hypot(a[0]-b[0],a[1]-b[1]);tz0=tv.z;tdrag=null;return}tdrag={x:e.clientX,y:e.clientY,vx:tv.x,vy:tv.y,m:false}});
