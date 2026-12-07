@@ -401,7 +401,7 @@ function tap(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamer
  $('hint').style.opacity=0;hud();if(!tap.t){tap.t=setTimeout(()=>{tap.t=0;syncShop();save()},250)}}
 
 addEventListener('resize',()=>{r.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight);setCam()});
-document.addEventListener('visibilitychange',save);
+document.addEventListener('visibilitychange',save);addEventListener('pagehide',save);setInterval(save,10000);
 
 
 // ---------- 스킬로 열리는 하늘/생명 연출 ----------
