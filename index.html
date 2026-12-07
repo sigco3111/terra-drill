@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;position
 .bar{position:fixed;left:0;right:0;bottom:0;height:36px;background:#14100d;border-top:1px solid #b8923f;font-size:12px;display:flex;align-items:center;padding:0 14px;gap:14px;color:#bbb;z-index:3}
 .meter{flex:1;max-width:260px;height:8px;background:#2a2119;border:1px solid #6b5a3a}.meter i{display:block;height:100%;width:0;background:#7bc76a}
 #sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#shop{position:fixed;right:10px;bottom:46px;width:190px;z-index:3;display:flex;flex-direction:column;gap:6px}
+#shop{position:fixed;right:10px;bottom:46px;width:190px;max-height:calc(100% - 170px);overflow-y:auto;z-index:3;display:flex;flex-direction:column;gap:5px;touch-action:pan-y;scrollbar-width:none}#shop::-webkit-scrollbar{display:none}
 .up{border:1px solid #b8923f;background:#14100dd0;padding:5px 8px;font-size:11px;line-height:1.3;color:#e8e2d0}
 .up.off{opacity:.45}.up.can{border-color:#ffe9a8;box-shadow:0 0 8px #ffd98066}
 .up b{color:#e8c46a;font-weight:normal}.up span{color:#9bd48a}
@@ -57,7 +57,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {SK,BYID,BR,WORLD,RAR,LOC} from './skills.js';
+import {SK,BYID,BR,WORLD,RAR,LOC,GENS} from './skills.js';
 import {VignetteShader} from 'three/addons/shaders/VignetteShader.js';
 
 const Q=new URLSearchParams(location.search);
@@ -66,11 +66,13 @@ const coarse=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHe
 const $=id=>document.getElementById(id);
 
 // ---------- 저장 ----------
-const KEY='terradrill.v2';
-let S={ore:0,total:0,sk:{}};
-try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.sk)S=j;else{const o=JSON.parse(localStorage.getItem('terradrill.v1')||'null');if(o&&o.total)S={ore:0,total:o.total,sk:{}}}}catch(e){}
-if(Q.get('reset'))S={ore:0,total:0,sk:{}};
+const KEY='terradrill.v3';
+let S={ore:0,total:0,sk:{},g:GENS.map(()=>0)};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.sk&&j.g)S=j}catch(e){}
+if(Q.get('reset'))S={ore:0,total:0,sk:{},g:GENS.map(()=>0)};
 if(Q.get('total'))S.total=+Q.get('total');
+if(Q.get('ore'))S.ore=+Q.get('ore');
+if(Q.get('gens'))S.g=Q.get('gens').split(',').map(Number);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 // ---------- 렌더러 ----------
@@ -234,30 +236,44 @@ if(Q.get('pitch'))pitch=+Q.get('pitch');if(Q.get('yaw'))yaw=+Q.get('yaw');
 setCam();
 
 // ---------- 게임 규칙 (클릭 소득만, 방치 소득 없음) ----------
-const fmt=n=>n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':Math.floor(n)+'';
-const AG={auto:0,pow:0,mul:0,crit:.05,combo:0,drone:0,rare:0,ws:0};
-function recompute(){let p=0,m=0,c=.05,k=0,d=0,r=0,w=0,au=0;for(const s of SK){if(!S.sk[s.id])continue;const e=s.eff;p+=e.pow||0;m+=e.mul||0;c+=e.crit||0;k+=e.combo||0;d+=e.drone||0;r+=e.rare||0;au+=e.auto||0;if(s.br==='air'||s.br==='water'||s.br==='soil'||s.br==='eco')w++}
- AG.auto=au;AG.pow=p;AG.mul=m;AG.crit=Math.min(.75,c);AG.combo=k;AG.drone=d;AG.rare=r;AG.ws=w/96}
+const fmt=n=>{if(!isFinite(n))return'∞';if(n<1e4)return Math.floor(n)+'';const u=['','K','M','B','T','Qa','Qi','Sx'];let i=0;while(n>=1000&&i<u.length-1){n/=1000;i++}return(n<10?n.toFixed(2):n<100?n.toFixed(1):n.toFixed(0))+u[i]};
+const AG={auto:0,pow:0,cmul:0,crit:.03,critm:8,ws:0,all:0,gm:GENS.map(()=>1),drone:0};
+const PROD=.7,GROW=1.15,MS=[10,25,50,100,150,200];
+function recompute(){let p=0,cm=0,c=.03,y=8,au=0,w=0,al=0;const gm=GENS.map(()=>1);for(const s of SK){if(!S.sk[s.id])continue;const e=s.eff;p+=e.pow||0;cm+=e.cmul||0;c+=e.crit||0;y+=e.critm||0;au+=e.auto||0;al+=e.all||0;if(e.gen!=null)gm[e.gen]*=2;if(e.ws&&s.br!=='civ'&&s.br!=='mine')w++}
+ AG.pow=p;AG.cmul=cm;AG.crit=Math.min(.6,c);AG.critm=y;AG.auto=au;AG.all=al;AG.gm=gm;AG.ws=Math.min(1,w/40);AG.drone=Math.min(8,S.g.filter(x=>x>0).length+Math.floor((S.g[0]||0)/10))}
+const gCost=(i,n)=>GENS[i].base*Math.pow(GROW,n);
+const msMult=n=>Math.pow(2,MS.filter(m=>n>=m).length);
+const passive=()=>{let r=0;for(let i=0;i<GENS.length;i++)if(S.g[i])r+=S.g[i]*GENS[i].out*msMult(S.g[i])*AG.gm[i];return r*PROD*(1+AG.all)};
 recompute();
 let combo=0,lastTap=0;
-const autoRate=()=>AG.auto*(1+AG.pow)*(1+AG.mul)*(1+AG.drone*.15);
+const baseClick=()=>(1+AG.pow)*(1+AG.cmul)*(1+.0002*passive());
 function clickValue(){const now=performance.now();combo=(now-lastTap<420)?Math.min(combo+1,30):0;lastTap=now;
- const comboB=1+Math.min(combo/30,1)*AG.combo;let v=(1+AG.pow)*(1+AG.mul)*(1+AG.drone*.15)*comboB;let crit=Math.random()<AG.crit;if(crit)v*=5;let rare=Math.random()<AG.rare;if(rare)v*=10;return{v:Math.max(1,Math.round(v)),crit:crit||rare}}
-// 녹화율: 누적 채굴량(로그형) x 세계 스킬 비율
-const TOT=Math.log10(1+3e7/50);
-const frac=()=>Math.min(1,Math.log10(1+S.total/50)/TOT)*(.3+.7*Math.min(1,AG.ws*1.15));
+ let v=baseClick();const crit=Math.random()<AG.crit;if(crit)v*=AG.critm;return{v:Math.max(1,Math.round(v)),crit}}
+// 녹화율: 총 채굴량 로그 구간(1e3/1e5/1e7/1e10/1e13) x 세계 스킬 비율
+const FS=[[0,0],[3,.1],[5,.35],[7,.65],[10,.9],[13,1]];
+function oreFrac(t){const l=Math.log10(1+Math.max(0,t));if(l>=13)return 1;for(let i=1;i<FS.length;i++)if(l<=FS[i][0]){const a=FS[i-1],b=FS[i];return a[1]+(b[1]-a[1])*(l-a[0])/(b[0]-a[0])}return 1}
+const frac=()=>oreFrac(S.total)*(.35+.65*AG.ws);
 let greenN=0;const activeN=[];
 const owned=id=>!!S.sk[id];
 const avail=s=>!owned(s.id)&&s.req.every(owned);
 function buySkill(id){const s=BYID[id];if(!s||!avail(s)||S.ore<s.cost)return false;S.ore-=s.cost;S.sk[id]=1;beep(660,.12,'sine',.07);setTimeout(()=>beep(990,.18,'sine',.06),90);recompute();while(drones.length<AG.drone)addDrone(drones.length);hud();syncShop();drawTree();save();return true}
 function nextSkill(){let b=null;for(const s of SK)if(avail(s)&&(!b||s.cost<b.cost))b=s;return b}
-function syncShop(){const el=$('shop');el.innerHTML='';const s=nextSkill();const n=Object.keys(S.sk).length;
- const d=document.createElement('div');d.className='up'+(s&&S.ore>=s.cost?' can':' off');
- d.innerHTML=s?'<b>다음 · '+s.item+'</b> <span>'+fmt(s.cost)+'</span><br><small>'+s.txt+'</small>':'<b>모든 스킬 완료</b>';
- d.addEventListener('pointerdown',e=>{e.stopPropagation();if(s)buySkill(s.id)});el.appendChild(d);
- const t=document.createElement('div');t.className='up can';t.innerHTML='<b>스킬 트리 '+n+'/'+SK.length+'</b>';t.addEventListener('pointerdown',e=>{e.stopPropagation();openTree()});el.appendChild(t)}
+let shopBuilt=false;const gcards=[];let sCard,tCard;
+S.rv=S.rv||{};
+function buyGen(i){const c=gCost(i,S.g[i]);if(S.ore<c)return;S.ore-=c;S.g[i]++;recompute();while(drones.length<AG.drone)addDrone(drones.length);beep(300+i*40,.08,'triangle',.05);hud();syncShop();save()}
+function syncShop(){const el=$('shop');
+ if(!shopBuilt){shopBuilt=true;sCard=document.createElement('div');sCard.className='up';sCard.addEventListener('pointerdown',e=>{e.stopPropagation();const s=nextSkill();if(s)buySkill(s.id)});el.appendChild(sCard);
+  tCard=document.createElement('div');tCard.className='up can';tCard.addEventListener('pointerdown',e=>{e.stopPropagation();openTree()});el.appendChild(tCard);
+  GENS.forEach((g,i)=>{const d=document.createElement('div');d.className='up gen';d.addEventListener('pointerdown',e=>{e.stopPropagation();buyGen(i)});d.style.display='none';el.appendChild(d);gcards.push(d)})}
+ const s=nextSkill();const n=Object.keys(S.sk).length;
+ sCard.className='up'+(s&&S.ore>=s.cost?' can':' off');sCard.innerHTML=s?'<b>다음 스킬 · '+s.item+'</b> <span>'+fmt(s.cost)+'</span><br><small>'+s.txt+'</small>':'<b>모든 스킬 완료</b>';
+ tCard.innerHTML='<b>스킬 트리 '+n+'/'+SK.length+'</b>';
+ GENS.forEach((g,i)=>{const d=gcards[i],c=gCost(i,S.g[i]);if(S.g[i]>0||S.ore>=c*.4)S.rv[i]=1;if(!S.rv[i]){d.style.display='none';return}d.style.display='block';
+  const nx=MS.find(m=>m>S.g[i]);const per=g.out*msMult(S.g[i]||1)*AG.gm[i]*PROD*(1+AG.all);
+  d.className='up gen'+(S.ore>=c?' can':' off');
+  d.innerHTML='<b>'+g.name+' x'+S.g[i]+'</b> <span>'+fmt(c)+'</span><br><small>개당 +'+(per<10?per.toFixed(2):fmt(per))+'/초'+(nx?' · x2까지 '+(nx-S.g[i])+'개':'')+'</small>'})}
 function stageOf(f){return f<.33?['1단계 · 붉은 황무지','드릴을 눌러 광물을 모으세요']:f<.66?['2단계 · 이끼와 호수','땅이 푸르게 변하고 있어요']:f<.999?['3단계 · 숲','숲이 번지는 중']:['4단계 · 푸른 행성','완성. 계속 채굴해도 좋아요']}
-function hud(){const f=frac();const s=stageOf(f);$('st').textContent=s[0];$('sub').textContent=s[1];$('ore').textContent=fmt(S.ore);{const a=autoRate();$('aps').textContent=a>0?'(+'+(a<10?a.toFixed(1):fmt(a))+'/초)':''}$('pct').textContent=(f*100).toFixed(f<.1?1:0)+'%';$('mt').style.width=f*100+'%'}
+function hud(){const f=frac();const s=stageOf(f);$('st').textContent=s[0];$('sub').textContent=s[1];$('ore').textContent=fmt(S.ore);{const a=passive();$('aps').textContent=a>0?'(+'+(a<10?a.toFixed(2):fmt(a))+'/초)':''}$('pct').textContent=(f*100).toFixed(f<.1?1:0)+'%';$('mt').style.width=f*100+'%'}
 function skyFor(f){const a=new THREE.Color(0xd9a37a).lerp(new THREE.Color(0x7fc0ee),Math.min(1,f*1.15)),b=new THREE.Color(0xf0c9a0).lerp(new THREE.Color(0xdff1fb),Math.min(1,f*1.15));
  const g=skyG.createLinearGradient(0,0,0,256);g.addColorStop(0,'#'+a.getHexString());g.addColorStop(1,'#'+b.getHexString());skyG.fillStyle=g;skyG.fillRect(0,0,2,256);skyTex.needsUpdate=true;sc.fog.color.copy(b);
  sun.color.setHex(0xffc79a).lerp(new THREE.Color(0xfff2dc),Math.min(1,f*1.3));hemi.groundColor.setHex(0x6a4a3a).lerp(new THREE.Color(0x58704a),f)}
@@ -399,19 +415,20 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000
  drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
  for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,AG.drone));const rr=(9+(k%2)*2.5)*DS/2;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
   const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3*DS/2+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
- {const a=autoRate();if(a>0&&!document.hidden){const g=a*dt;S.ore+=g;S.total+=g;autoT+=dt;if(autoT>.9){autoT=0;burst(2,false);hud();syncShop()}}}
+ {const pa=passive(),ac=AG.auto*baseClick();const rate=pa+ac;if(rate>0&&!document.hidden){const g=rate*dt;S.ore+=g;S.total+=g;autoT+=dt;if(autoT>.5){autoT=0;if(AG.auto>0||pa>0)burst(2,false);hud();syncShop()}}}
  stepParticles(dt);stepWorld(dt,simT);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  r.info.autoReset=false;r.info.reset();comp.render();
  frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+(r.info.render.triangles/1000|0)+'k tri · '+r.info.render.calls+' calls/frame · props '+props.length+' · 상자 '+(N*N+bodyCount);window.__fps=f}}
 requestAnimationFrame(loop);window.__ready=true;const drillScreen=()=>{const v=new THREE.Vector3();hit.getWorldPosition(v);v.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
-window.__td={openTree,SK,AG,props:props.length,inst:N*N+bodyCount,S,tap:()=>tap(...drillScreen()),N,frac,buySkill};
+window.__td={openTree,SK,AG,passive,buyGen,props:props.length,inst:N*N+bodyCount,S,tap:()=>tap(...drillScreen()),N,frac,buySkill};
 if(Q.get('sk')){for(const id of Q.get('sk').split(','))if(BYID[id])S.sk[id]=1;recompute()}
 if(Q.get('tz')){tv.z=+Q.get('tz');tv.y=+(Q.get('ty')||-420)}
 if(Q.get('tree')){const n=+Q.get('tree');for(let g=0;g<n;g++){const s=nextSkill();if(!s)break;S.sk[s.id]=1}recompute();S.ore=3000;syncShop();openTree();const nn=nextSkill();if(nn)showInfo(nn.id);if(Q.get('inv'))showInv()}
 if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*.5);return S.ore===n})();out.missIgnored=miss;
  const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
- S.ore=1e9;const n0=Object.keys(S.sk).length;out.lockedBlocked=!buySkill('mine4');out.b1=buySkill('mine1');out.b2=buySkill('mine2');out.b3=buySkill('mine3');out.b4=buySkill('mine4');out.powOk=AG.pow===6;out.skills=Object.keys(S.sk).length-n0;out.count=SK.length;
- let g=0;while(g++<200){const s=nextSkill();if(!s)break;S.ore=1e12;buySkill(s.id)}out.allBought=Object.keys(S.sk).length===SK.length;out.drones=drones.length;out.drAG=AG.drone;out.fracMax=+frac().toFixed(3);
- S.ore=0;out.noMoneyBlocked=!buySkill('mine1');for(const id of ['mine1','mine2','mine3','mine4','mine5','mine6','mine7','mine8','mine9'])S.sk[id]=1;recompute();out.autoRate=+autoRate().toFixed(3);out.hidden=document.hidden;const o2=S.ore;await new Promise(r=>setTimeout(r,1500));out.autoGain=+(S.ore-o2).toFixed(2);S.sk={};recompute();
+ S.ore=1e9;const n0=Object.keys(S.sk).length;out.lockedBlocked=!buySkill('mine4');out.b1=buySkill('mine1');out.b2=buySkill('mine2');out.b3=buySkill('mine3');out.b4=buySkill('mine4');out.pow=AG.pow;out.skills=Object.keys(S.sk).length-n0;out.count=SK.length;
+ S.ore=1e6;buyGen(0);buyGen(0);out.gens=S.g[0];out.passive=+passive().toFixed(3);S.ore=0;buyGen(5);out.genBlocked=S.g[5]===0;
+ let g=0;while(g++<400){const s=nextSkill();if(!s)break;S.ore=1e16;buySkill(s.id)}out.allBought=Object.keys(S.sk).length===SK.length;out.drones=drones.length;out.fracMax=+frac().toFixed(3);
+ S.ore=0;out.noMoneyBlocked=!buySkill('mine1');S.sk={};recompute();
  out.bit=(()=>{const b=new THREE.Box3().setFromObject(bit);return [bit.children.length,b.min.y.toFixed(1),b.max.y.toFixed(1),bit.visible]})();out.err=window.__err||null;const e=document.createElement('pre');e.id='testout';e.textContent=JSON.stringify(out);document.body.appendChild(e)}
 </script></body></html>
