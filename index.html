@@ -396,7 +396,7 @@ cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch0=0;down=n
 function tap(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,cam);
  if(tryGold(x,y)||tryMeteor(x,y)||tryUnit(x,y))return;ray.setFromCamera(mv,cam);
  if(ray.intersectObject(hit,false).length===0)return;
- const{v,crit}=clickValue();beep(crit?520:180+Math.random()*40,crit?.18:.07,crit?'triangle':'square',crit?.07:.04,.5);S.ore+=v;S.total+=v;drillKick=1;burst(crit?18:7,crit);
+ const{v,crit}=clickValue();beep(crit?520:180+Math.random()*40,crit?.18:.07,crit?'triangle':'square',crit?.07:.04,.5);S.ore+=v;S.total+=v;drillKick=1;burst(crit?18:7,crit);if(crit&&snd&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
  const el=document.createElement('div');el.className='pop'+(crit?' crit':'');el.textContent='+'+fmt(v);el.style.left=(x-18+(Math.random()-.5)*40)+'px';el.style.top=(y-40)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),800);
  $('hint').style.opacity=0;hud();if(!tap.t){tap.t=setTimeout(()=>{tap.t=0;syncShop();save()},250)}}
 
