@@ -77,7 +77,9 @@ if(Q.get('reset'))S={ore:0,total:0,sk:{},g:GENS.map(()=>0)};
 if(Q.get('total'))S.total=+Q.get('total');
 if(Q.get('ore'))S.ore=+Q.get('ore');
 if(Q.get('gens'))S.g=Q.get('gens').split(',').map(Number);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// 디버그/테스트 쿼리가 있으면 실제 세이브를 읽기만 하고 절대 쓰지 않는다 (자동저장 포함)
+const DBG=['reset','total','ore','gens','sk','tree','gold','met','test'].some(k=>Q.has(k));
+const save=()=>{if(DBG)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 // ---------- 렌더러 ----------
 const r=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'});
@@ -329,7 +331,7 @@ let AC=null,snd=localStorage.getItem('terradrill.snd')!=='0';
 function beep(f,d,type,vol,sl){if(!snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,AC.currentTime);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*sl),AC.currentTime+d);g.gain.setValueAtTime(vol||.05,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 $('tsnd').textContent=snd?'소리 켬':'소리 끔';
 $('tsnd').addEventListener('click',()=>{snd=!snd;localStorage.setItem('terradrill.snd',snd?'1':'0');$('tsnd').textContent=snd?'소리 켬':'소리 끔';beep(660,.1,'sine',.06)});
-let rstArm=0;$('trst').addEventListener('click',()=>{const n=Date.now();if(n-rstArm<4000){localStorage.removeItem(KEY);localStorage.removeItem('terradrill.v1');location.href=location.pathname}else{rstArm=n;$('trst').textContent='한 번 더 누르면 삭제'}});
+let rstArm=0;$('trst').addEventListener('click',()=>{const n=Date.now();if(n-rstArm<4000){if(!DBG){localStorage.removeItem(KEY);localStorage.removeItem('terradrill.v1')}location.href=location.pathname}else{rstArm=n;$('trst').textContent='한 번 더 누르면 삭제'}});
 
 // ---------- 스킬 트리 UI (별자리 지도) ----------
 const NP={};{
