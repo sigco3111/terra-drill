@@ -126,15 +126,23 @@ const emat=new THREE.MeshStandardMaterial({map:tex,roughness:.5,emissive:0x55c8f
 const ldr=new OBJLoader();
 const load=(n,m)=>new Promise(res=>ldr.load('assets/cubeworld/'+n+'.obj',o=>{o.traverse(k=>{if(k.isMesh){k.material=m||mat;k.castShadow=true;k.receiveShadow=true}});res(o)}));
 const [T1,T2,T3,DT,CR,FL]=await Promise.all(['Tree_1','Tree_2','Tree_3','DeadTree_1','Crystal_Big','Flowers_1'].map(n=>load(n,n==='Crystal_Big'?emat:null)));
-const props=[];   // {obj, i, need}
+const props=[];
 const used=new Set();
 function surfY(i){return isLake(i)?lakeLevel:H[i]}
 function scatter(src,cond,count,s0,s1,need,seed,kill){let k=0,t=0;
  while(k<count&&t<count*40){t++;const x=2+Math.floor(hash(t,seed,1)*(N-4)),z=2+Math.floor(hash(t,seed,2)*(N-4));const i=x+z*N;
   if(used.has(i)||isLake(i)||!cond(i)||Math.hypot(x-drillX,z-drillZ)<8)continue;used.add(i);k++;
-  const o=src.clone();const s=s0+hash(x,z,3)*(s1-s0);o.scale.setScalar(s);o.position.set(x-N/2+.5,surfY(i),z-N/2+.5);o.rotation.y=hash(x,z,6)*6.28;
-  o.visible=need==null;sc.add(o);props.push({o,i,need,s,t:0,kill})}}
-const dens=N*N/676; // 26x26 기준 밀도
+  const s=s0+hash(x,z,3)*(s1-s0);
+  props.push({src,i,need,s,t:need==null?1:0,kill,vis:need==null,cur:need==null?s:0,px:x-N/2+.5,py:surfY(i),pz:z-N/2+.5,ry:hash(x,z,6)*6.28})}}
+// 같은 모델은 InstancedMesh로 묶어서 그린다 (섬이 커져도 호출 수가 거의 늘지 않음)
+const PM=new THREE.Matrix4(),PQ=new THREE.Quaternion(),PE=new THREE.Euler(),PV=new THREE.Vector3(),PS=new THREE.Vector3(),UY=new THREE.Vector3(0,1,0);
+const groups=new Map();
+function buildProps(){for(const p of props){if(!groups.has(p.src))groups.set(p.src,{src:p.src,list:[]});const g=groups.get(p.src);p.gi=g.list.length;g.list.push(p);p.grp=g}
+ for(const g of groups.values()){g.meshes=[];g.src.updateWorldMatrix(true,true);g.src.traverse(m=>{if(!m.isMesh)return;const im=new THREE.InstancedMesh(m.geometry,m.material,g.list.length);im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;im.userData.cm=m.matrixWorld.clone();g.meshes.push(im);sc.add(im)})}
+ for(const p of props)setProp(p)}
+function setProp(p){const sca=p.vis?Math.max(.0001,p.cur):.0001;PQ.setFromAxisAngle(UY,p.ry);PV.set(p.px,p.py,p.pz);PS.setScalar(sca);PM.compose(PV,PQ,PS);
+ for(const im of p.grp.meshes){const m2=PM.clone().multiply(im.userData.cm);im.setMatrixAt(p.gi,m2);im.instanceMatrix.needsUpdate=true}}
+const dens=13.6*(N/96); // 96칸에서 13.6 (기준). 칸 수가 아닌 변 길이에 비례해 숲 밀도를 낮춰 삼각형 수를 억제
 scatter(CR,i=>true,Math.round(40*dens*.12),.8,1.3,null,11,.9);
 scatter(DT,i=>true,Math.round(30*dens*.3),1.0,1.4,null,12,.5);
 scatter(T2,i=>true,Math.round(34*dens*.45),.4,.6,.18,13);
@@ -152,6 +160,7 @@ async function kit(n,size,axis){const mtl=await new Promise(res=>new MTLLoader()
 const [K_barrel,K_frame,K_dish,K_robot,K_ore,K_oreT]=await Promise.all([kit('barrelLarge',3.6),kit('metalStructure',5.2,'y'),kit('satelliteDish',2.4),kit('robot',2.2),kit('rocksOre',2.2),kit('rocksTallOre',2.2)]);
 scatter(K_ore,i=>true,Math.round(40*dens*.14),.9,1.5,null,17,.6);
 scatter(K_oreT,i=>true,Math.round(40*dens*.1),.9,1.4,null,18,.6);
+buildProps();
 const dg=new THREE.Group();
 const frame=K_frame.clone();frame.scale.multiplyScalar(1.0);dg.add(frame);
 const cap2=K_barrel.clone();cap2.position.y=5.0;dg.add(cap2);
@@ -221,13 +230,15 @@ function applyGreen(dt){const f=frac();const want=Math.floor(f*N*N);let changed=
  // 한 프레임에 전환되는 칸 수 제한 (부드럽게 번지도록)
  for(let k=Math.max(0,greenN-Math.ceil(N*N*.12));k<greenN;k++){const i=ord[k];if(green[i]<target[i]){green[i]=Math.min(1,green[i]+dt*.9);cap.setColorAt(i,colorOf(i,green[i]));changed=true}}
  if(changed)cap.instanceColor.needsUpdate=true;
- for(const p of props){if(p.kill!=null&&p.o.visible&&green[p.i]>=p.kill){p.o.visible=false}
-  if(p.need!=null&&!p.o.visible&&green[p.i]>=p.need&&frac()>0){p.o.visible=true;p.t=0;p.o.scale.setScalar(.01)}
-  if(p.o.visible&&p.t<1&&p.need!=null){p.t=Math.min(1,p.t+dt*1.8);const e=1-Math.pow(1-p.t,3);p.o.scale.setScalar(Math.max(.01,p.s*e*(1+.25*Math.sin(p.t*3.14))))}}
+ for(const p of props){let ch=false;
+  if(p.kill!=null&&p.vis&&green[p.i]>=p.kill){p.vis=false;ch=true}
+  if(p.need!=null&&!p.vis&&green[p.i]>=p.need&&f>0&&p.t<1&&!p.done){p.vis=true;p.t=0;p.cur=0;p.done=1;ch=true}
+  if(p.vis&&p.t<1&&p.need!=null){p.t=Math.min(1,p.t+dt*1.8);const e=1-Math.pow(1-p.t,3);p.cur=Math.max(.01,p.s*e*(1+.25*Math.sin(p.t*3.14)));ch=true}
+  if(ch)setProp(p)}
  if(Math.abs(f-skyF)>.01){skyF=f;skyFor(f)}}
 // 저장된 진행도를 바로 반영
 {const w=Math.floor(frac()*N*N);for(let k=0;k<w;k++){const i=ord[k];green[i]=1;target[i]=1;cap.setColorAt(i,colorOf(i,1))}greenN=w;cap.instanceColor.needsUpdate=true;
- for(const p of props){if(p.need!=null&&green[p.i]>=p.need){p.o.visible=true;p.t=1;p.o.scale.setScalar(p.s)}if(p.kill!=null&&green[p.i]>=p.kill)p.o.visible=false}
+ for(const p of props){if(p.need!=null&&green[p.i]>=p.need){p.vis=true;p.t=1;p.cur=p.s;p.done=1}if(p.kill!=null&&green[p.i]>=p.kill)p.vis=false;setProp(p)}
  skyFor(frac());skyF=frac()}
 for(let k=0;k<S.lv.drone;k++)addDrone(k);hud();syncShop();
 
@@ -254,10 +265,10 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000
  for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,S.lv.drone));const rr=9+(k%2)*2.5;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
   const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
  stepParticles(dt);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
- comp.render();
- frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+r.info.render.triangles+' tri · '+r.info.render.calls+' calls';window.__fps=f}}
+ r.info.autoReset=false;r.info.reset();comp.render();
+ frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+(r.info.render.triangles/1000|0)+'k tri · '+r.info.render.calls+' calls/frame · props '+props.length+' · 상자 '+N*N*2;window.__fps=f}}
 requestAnimationFrame(loop);window.__ready=true;const drillScreen=()=>{const v=new THREE.Vector3();hit.getWorldPosition(v);v.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
-window.__td={S,tap:()=>tap(...drillScreen()),N,frac,buy};
+window.__td={props:props.length,inst:N*N*2,S,tap:()=>tap(...drillScreen()),N,frac,buy};
 if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*.5);return S.ore===n})();out.missIgnored=miss;
  const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
  S.ore=1e6;const before={...S.lv};for(const k of ['pow','crit','drone','combo'])buy(k);out.bought=Object.keys(S.lv).every(k=>S.lv[k]===before[k]+1);out.drones=drones.length;out.shopRows=document.querySelectorAll('.up').length;
