@@ -35,7 +35,7 @@ button{font-family:inherit;touch-action:manipulation}.up,.chip,.ib{touch-action:
 @media(max-width:560px){#shop{width:160px;right:6px;bottom:42px}.up{padding:5px 7px;font-size:11px}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div class="top"><span id="st">1단계 · 붉은 황무지</span><span>광물 <b id="ore">0</b></span></div>
+<div class="top"><span id="st">1단계 · 붉은 황무지</span><span>광물 <b id="ore">0</b> <small id="aps" style="color:#9bd48a"></small></span></div>
 <div class="bar"><span>지표 녹화 <b id="pct">0%</b></span><div class="meter"><i id="mt"></i></div><span id="sub"></span></div>
 <div id="shop"></div><div id="tree"><canvas id="tcv"></canvas><div id="ttitle"></div><button id="tclose">닫기</button><button id="tsnd" style="position:absolute;right:10px;top:54px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">소리 켬</button><button id="tinv" style="position:absolute;left:12px;top:40px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">보유 아이템</button><div id="inv"></div><div id="chips"></div><button id="trst" style="position:absolute;right:10px;top:90px;border:1px solid #7a4a3a;background:#14100d;color:#d9a08a;padding:6px 12px;font-size:13px">처음부터</button><div id="tinfo">별을 눌러 아이템을 확인하세요</div></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
@@ -234,11 +234,12 @@ setCam();
 
 // ---------- 게임 규칙 (클릭 소득만, 방치 소득 없음) ----------
 const fmt=n=>n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':Math.floor(n)+'';
-const AG={pow:0,mul:0,crit:.05,combo:0,drone:0,rare:0,ws:0};
-function recompute(){let p=0,m=0,c=.05,k=0,d=0,r=0,w=0;for(const s of SK){if(!S.sk[s.id])continue;const e=s.eff;p+=e.pow||0;m+=e.mul||0;c+=e.crit||0;k+=e.combo||0;d+=e.drone||0;r+=e.rare||0;if(s.br==='air'||s.br==='water'||s.br==='soil'||s.br==='eco')w++}
- AG.pow=p;AG.mul=m;AG.crit=Math.min(.75,c);AG.combo=k;AG.drone=d;AG.rare=r;AG.ws=w/96}
+const AG={auto:0,pow:0,mul:0,crit:.05,combo:0,drone:0,rare:0,ws:0};
+function recompute(){let p=0,m=0,c=.05,k=0,d=0,r=0,w=0,au=0;for(const s of SK){if(!S.sk[s.id])continue;const e=s.eff;p+=e.pow||0;m+=e.mul||0;c+=e.crit||0;k+=e.combo||0;d+=e.drone||0;r+=e.rare||0;au+=e.auto||0;if(s.br==='air'||s.br==='water'||s.br==='soil'||s.br==='eco')w++}
+ AG.auto=au;AG.pow=p;AG.mul=m;AG.crit=Math.min(.75,c);AG.combo=k;AG.drone=d;AG.rare=r;AG.ws=w/96}
 recompute();
 let combo=0,lastTap=0;
+const autoRate=()=>AG.auto*(1+AG.pow)*(1+AG.mul)*(1+AG.drone*.15);
 function clickValue(){const now=performance.now();combo=(now-lastTap<420)?Math.min(combo+1,30):0;lastTap=now;
  const comboB=1+Math.min(combo/30,1)*AG.combo;let v=(1+AG.pow)*(1+AG.mul)*(1+AG.drone*.15)*comboB;let crit=Math.random()<AG.crit;if(crit)v*=5;let rare=Math.random()<AG.rare;if(rare)v*=10;return{v:Math.max(1,Math.round(v)),crit:crit||rare}}
 // 녹화율: 누적 채굴량(로그형) x 세계 스킬 비율
@@ -255,7 +256,7 @@ function syncShop(){const el=$('shop');el.innerHTML='';const s=nextSkill();const
  d.addEventListener('pointerdown',e=>{e.stopPropagation();if(s)buySkill(s.id)});el.appendChild(d);
  const t=document.createElement('div');t.className='up can';t.innerHTML='<b>스킬 트리 '+n+'/'+SK.length+'</b>';t.addEventListener('pointerdown',e=>{e.stopPropagation();openTree()});el.appendChild(t)}
 function stageOf(f){return f<.33?['1단계 · 붉은 황무지','드릴을 눌러 광물을 모으세요']:f<.66?['2단계 · 이끼와 호수','땅이 푸르게 변하고 있어요']:f<.999?['3단계 · 숲','숲이 번지는 중']:['4단계 · 푸른 행성','완성. 계속 채굴해도 좋아요']}
-function hud(){const f=frac();const s=stageOf(f);$('st').textContent=s[0];$('sub').textContent=s[1];$('ore').textContent=fmt(S.ore);$('pct').textContent=(f*100).toFixed(f<.1?1:0)+'%';$('mt').style.width=f*100+'%'}
+function hud(){const f=frac();const s=stageOf(f);$('st').textContent=s[0];$('sub').textContent=s[1];$('ore').textContent=fmt(S.ore);{const a=autoRate();$('aps').textContent=a>0?'(+'+(a<10?a.toFixed(1):fmt(a))+'/초)':''}$('pct').textContent=(f*100).toFixed(f<.1?1:0)+'%';$('mt').style.width=f*100+'%'}
 function skyFor(f){const a=new THREE.Color(0xd9a37a).lerp(new THREE.Color(0x7fc0ee),Math.min(1,f*1.15)),b=new THREE.Color(0xf0c9a0).lerp(new THREE.Color(0xdff1fb),Math.min(1,f*1.15));
  const g=skyG.createLinearGradient(0,0,0,256);g.addColorStop(0,'#'+a.getHexString());g.addColorStop(1,'#'+b.getHexString());skyG.fillStyle=g;skyG.fillRect(0,0,2,256);skyTex.needsUpdate=true;sc.fog.color.copy(b);
  sun.color.setHex(0xffc79a).lerp(new THREE.Color(0xfff2dc),Math.min(1,f*1.3));hemi.groundColor.setHex(0x6a4a3a).lerp(new THREE.Color(0x58704a),f)}
@@ -392,11 +393,12 @@ function stepWorld(dt,t){const a=S.sk;wTex.offset.set(t*.01,t*.006);wMat.opacity
 
 // ---------- 루프 ----------
 let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps');if(Q.get('fps'))fpsEl.style.display='block';
-let simT=0;
+let simT=0,autoT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;simT+=dt;
  drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
  for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,AG.drone));const rr=(9+(k%2)*2.5)*DS/2;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
   const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3*DS/2+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
+ {const a=autoRate();if(a>0&&!document.hidden){const g=a*dt;S.ore+=g;S.total+=g;autoT+=dt;if(autoT>.9){autoT=0;burst(2,false);hud();syncShop()}}}
  stepParticles(dt);stepWorld(dt,simT);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  r.info.autoReset=false;r.info.reset();comp.render();
  frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+(r.info.render.triangles/1000|0)+'k tri · '+r.info.render.calls+' calls/frame · props '+props.length+' · 상자 '+(N*N+bodyCount);window.__fps=f}}
@@ -409,6 +411,6 @@ if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*
  const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
  S.ore=1e9;const n0=Object.keys(S.sk).length;out.lockedBlocked=!buySkill('mine4');out.b1=buySkill('mine1');out.b2=buySkill('mine2');out.b3=buySkill('mine3');out.b4=buySkill('mine4');out.powOk=AG.pow===6;out.skills=Object.keys(S.sk).length-n0;out.count=SK.length;
  let g=0;while(g++<200){const s=nextSkill();if(!s)break;S.ore=1e12;buySkill(s.id)}out.allBought=Object.keys(S.sk).length===SK.length;out.drones=drones.length;out.drAG=AG.drone;out.fracMax=+frac().toFixed(3);
- S.ore=0;out.noMoneyBlocked=!buySkill('mine1');S.sk={};recompute();
+ S.ore=0;out.noMoneyBlocked=!buySkill('mine1');for(const id of ['mine1','mine2','mine3','mine4','mine5','mine6','mine7','mine8','mine9'])S.sk[id]=1;recompute();out.autoRate=+autoRate().toFixed(3);out.hidden=document.hidden;const o2=S.ore;await new Promise(r=>setTimeout(r,1500));out.autoGain=+(S.ore-o2).toFixed(2);S.sk={};recompute();
  out.bit=(()=>{const b=new THREE.Box3().setFromObject(bit);return [bit.children.length,b.min.y.toFixed(1),b.max.y.toFixed(1),bit.visible]})();out.err=window.__err||null;const e=document.createElement('pre');e.id='testout';e.textContent=JSON.stringify(out);document.body.appendChild(e)}
 </script></body></html>

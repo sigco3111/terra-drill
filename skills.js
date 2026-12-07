@@ -1,5 +1,5 @@
 // 테라 드릴 스킬 트리: 6계통 x 24 = 144개. 모든 스킬은 데이터로만 정의하고 효과 엔진은 index.html에 있음.
-// 효과 코드: P=클릭 기본값 +n, M=수익 +n%, C=치명 확률 +n%, X=치명 배율 +n, K=연타 보너스 한도 +n%, D=보조 드론 +n기, R=희귀 광물 확률 +n%, W=세계 변화만(수익 +1%)
+// 효과 코드: P=클릭 기본값 +n, M=수익 +n%, C=치명 확률 +n%, X=치명 배율 +n, K=연타 보너스 한도 +n%, D=보조 드론 +n기, R=희귀 광물 확률 +n%, A=자동 채굴(초당 탭 가치의 n%), W=세계 변화만(수익 +1%)
 export const BR=[
  {id:'mine',name:'채굴',color:'#f0a050'},
  {id:'air',name:'대기',color:'#8ec8ff'},
@@ -15,12 +15,12 @@ soil:['토양 분석','미생물 투입','이끼 씨앗','이끼 확산','지의
 eco:['벌레 알','첫 곤충','나비 I','나비 떼','꿀벌','개구리','물고기 방류','새 둥지','철새 도래','작은 동물','사슴 무리','포식자 균형','분해자','먹이사슬 I','먹이사슬 II','진화 가속','변종 출현','발광 해파리','공생 관계','대이동','생태 도감 I','생태 도감 II','멸종 위기 복원','행성 생태계'],
 civ:['기지 확장 I','기지 확장 II','에너지 패널','배터리 뱅크','건설 로봇','자동 건설','연구소','연구 속도 I','연구 속도 II','물류 드론','자원 순환','궤도 위성','행성 지도','거점 건설','정착민 1','정착민 2','마을 형성','거리 조명','통신 탑','우주 엘리베이터','귀환 신호','이주선 도착','행성 이름 짓기','테라포밍 완료']};
 const FX={
-mine:'P1 P2 P3 K10 C3 M3 M3 M4 M4 D1 D1 D1 R2 R2 C3 P4 P4 M5 M6 M5 M6 R3 P6 M10',
+mine:'P1 P2 P3 K10 C3 A6 A6 A8 A8 D1 D1 D1 R2 R2 C3 P4 P4 M5 M6 M5 M6 R3 P6 M10',
 air:'M1 M1 W K5 C1 M2 W K5 M1 W M2 M3 C2 R1 M2 M2 K5 M2 W M2 M2 M3 M3 M5',
 water:'W M1 W M1 M2 W M1 M2 M2 M3 M2 C1 K5 M2 R1 M2 W M2 M2 M3 M2 R1 M3 M5',
 soil:'W M1 W M2 M1 M2 M2 C1 M2 K5 M2 M3 M3 M3 M2 M3 R1 M2 M4 M3 M2 M2 R1 M6',
 eco:'W M1 C1 K5 M2 W M2 C1 M2 M2 M3 W M2 M3 M3 C2 R1 M2 M3 K5 M2 M3 M3 M6',
-civ:'M2 M2 M2 M2 D1 M3 M2 M3 M3 D1 M3 M3 R1 M3 M3 M4 M4 W M4 M5 K10 M5 M6 M10'};
+civ:'A10 A10 A12 A12 D1 M3 A15 A15 A15 D1 M3 M3 R1 M3 A20 A20 M4 W A25 A25 K10 A30 A30 M10'};
 // 세계 변화(눈에 보이는 효과) 설명. 키: '계통id+번호'
 export const WORLD={
  air7:'구름이 하늘에 떠다닙니다',air11:'비가 내리기 시작합니다',air12:'비가 거세집니다',air19:'무지개가 걸립니다',air23:'하늘이 푸르게 바뀝니다',
@@ -41,7 +41,7 @@ BR.forEach((b,bi)=>{const fx=FX[b.id].split(' ');for(let k=1;k<=24;k++){
  const eff={};let txt='';
  if(ch==='P'){eff.pow=n;txt='클릭당 +'+n}else if(ch==='M'){eff.mul=n/100;txt='수익 +'+n+'%'}else if(ch==='C'){eff.crit=n/100;txt='치명 확률 +'+n+'%'}
  else if(ch==='K'){eff.combo=n/100;txt='연타 보너스 한도 +'+n+'%'}else if(ch==='D'){eff.drone=n;txt='보조 드론 +'+n+'기 (클릭마다 +15%)'}
- else if(ch==='R'){eff.rare=n/100;txt='희귀 광물 확률 +'+n+'% (10배)'}else{eff.mul=.01;txt='수익 +1%'}
+ else if(ch==='A'){eff.auto=n*2.5/100;txt='자동 채굴: 초당 탭 '+(n*2.5/100).toFixed(2).replace(/0$/,'')+'회분'}else if(ch==='R'){eff.rare=n/100;txt='희귀 광물 확률 +'+n+'% (10배)'}else{eff.mul=.01;txt='수익 +1%'}
  const world=WORLD[id]||null;
  const req=[];for(const pk of (PAR[k]||[]))req.push(b.id+pk);for(const c of(CROSS[id]||[]))req.push(c);
  const cost=Math.round(60*Math.pow(1.5,k-1+OFF[b.id])*(1+bi*.02)*(b.id==="mine"&&k<=3?.25:1));
