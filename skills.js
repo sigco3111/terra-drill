@@ -36,7 +36,7 @@ export const GENS=[
  {id:'drone',name:'드릴 드론',base:15,out:.1},{id:'robot',name:'채굴 로봇',base:100,out:1},{id:'digger',name:'굴착기',base:1100,out:8},
  {id:'refiner',name:'광석 정제기',base:12000,out:47},{id:'orbit',name:'궤도 채굴선',base:130000,out:260},{id:'astro',name:'소행성 포획기',base:1.4e6,out:1400},
  {id:'core',name:'핵 시추기',base:2e7,out:7800},{id:'plasma',name:'플라즈마 용광로',base:3.3e8,out:44000},{id:'engine',name:'행성 엔진',base:5.1e9,out:260000},{id:'grav',name:'중력 발전소',base:7.5e10,out:1.6e6}];
-export const KINDS=[['출력 강화','출력 코어','출력 x2'],['속도 개선','가속 모듈','출력 x1.5'],['효율 개선','절감 장치','구매 비용 -10%'],['연계 개조','연계 회로','앞 단계 유닛 1개당 출력 +1%']];
+export const KINDS=[['출력 강화','출력 코어','출력 x2'],['속도 개선','가속 모듈','출력 x1.5'],['효율 개선','절감 장치','구매 비용 -10%'],['연계 개조','연계 회로','앞 단계 유닛 레벨당 출력 +1%']];
 const TIER={air:[0,1],water:[2,3],civ:[4,5],soil:[6,7],eco:[8,9]};
 const GQ={};for(const k in TIER){GQ[k]=[];for(const gi of TIER[k])for(let j=0;j<4;j++)GQ[k].push({gi,j,cost:Math.round(GENS[gi].base*[12,60,360,2500][j])})}
 // 가지마다 유닛 a의 4단계, 유닛 b의 4단계를 번갈아 배치 (패턴 순서대로 꺼냄)
