@@ -243,7 +243,8 @@ function syncDrones(){for(let i=0;i<GENS.length;i++)if(S.g[i]>0&&!drones.some(d=
 const PN=80;const pg=new THREE.BufferGeometry();const pp=new Float32Array(PN*3),pv=new Float32Array(PN*3),pl=new Float32Array(PN);
 pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
 const pm=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffd08a,size:coarse?.9:.7,transparent:true,opacity:.95,depthWrite:false}));pm.frustumCulled=false;sc.add(pm);
-let pcur=0;function burst(n,big){for(let k=0;k<n;k++){const i=pcur++%PN;pp[i*3]=dg.position.x+(Math.random()-.5)*1.2;pp[i*3+1]=base+.6;pp[i*3+2]=dg.position.z+(Math.random()-.5)*1.2;
+let pcur=0;function dust(x,y,z,n){for(let k=0;k<n;k++){const i=pcur++%PN;pp[i*3]=x+(Math.random()-.5);pp[i*3+1]=y;pp[i*3+2]=z+(Math.random()-.5);const a=Math.random()*6.28,s=.8+Math.random()*1.2;pv[i*3]=Math.cos(a)*s;pv[i*3+1]=2+Math.random()*2;pv[i*3+2]=Math.sin(a)*s;pl[i]=.7}}
+function burst(n,big){for(let k=0;k<n;k++){const i=pcur++%PN;pp[i*3]=dg.position.x+(Math.random()-.5)*1.2;pp[i*3+1]=base+.6;pp[i*3+2]=dg.position.z+(Math.random()-.5)*1.2;
  const a=Math.random()*6.28,s=(big?4:2.2)*(.5+Math.random());pv[i*3]=Math.cos(a)*s;pv[i*3+1]=4+Math.random()*(big?7:4);pv[i*3+2]=Math.sin(a)*s;pl[i]=1}}
 for(let i=0;i<PN;i++)pp[i*3+1]=-999;
 function stepParticles(dt){for(let i=0;i<PN;i++){if(pl[i]<=0){pp[i*3+1]=-999;continue}pl[i]-=dt*1.4;pv[i*3+1]-=18*dt;pp[i*3]+=pv[i*3]*dt;pp[i*3+1]+=pv[i*3+1]*dt;pp[i*3+2]+=pv[i*3+2]*dt}pg.attributes.position.needsUpdate=true}
@@ -444,6 +445,7 @@ function stepUnit(d,dt){const u=d.userData,k=u.k,m=MV[k];if(u.x==null){const a=k
  const gx=Math.max(0,Math.min(N-1,Math.round(u.x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(u.z+N/2-.5)));const ty=surfY(gx+gz*N)+m.h+(m.f?Math.sin(simT*1.8+k)*.5:0)-(dig&&k===6?Math.abs(Math.sin(simT*3))*1.2:0);u.y=u.y==null?ty:u.y+(ty-u.y)*Math.min(1,dt*(m.f?2:6));
  d.position.set(u.x,u.y,u.z);let roll=0;if(m.f&&k!==7)roll=-Math.max(-.5,Math.min(.5,u.hd-(u.lh==null?u.hd:u.lh))*6);u.lh=u.hd;d.rotation.set(0,-u.hd+Math.PI/2*(k===1?0:1),roll);
  if(k===0)d.rotation.x=.18;
+ if(dig&&(k===1||k===2||k===3||k===6)){u.dt=(u.dt||0)-dt;if(u.dt<=0&&!document.hidden){u.dt=.25;dust(u.x,u.y-m.h+.8,u.z,k===6?4:3)}}
  if(dig&&(k===1||k===2||k===3)){d.rotation.z=Math.sin(simT*8+k)*.12;d.rotation.x=Math.sin(simT*5)*.08}
  for(const s of u.spin)s.rotation.y+=dt*(k===0?30:k===3?1:2.5)}
 // 유닛 머리 위 +숫자 (드론마다 약 1.3초 간격으로 합산 표시, 풀 24개 재사용)
