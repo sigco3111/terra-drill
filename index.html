@@ -392,6 +392,7 @@ cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointe
 cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=0;if(down&&!dragged)tap(e.clientX,e.clientY);down=null});
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch0=0;down=null});
 function tap(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,cam);
+ if(tryGold(x,y))return;ray.setFromCamera(mv,cam);
  if(ray.intersectObject(hit,false).length===0)return;
  const{v,crit}=clickValue();beep(crit?520:180+Math.random()*40,crit?.18:.07,crit?'triangle':'square',crit?.07:.04,.5);S.ore+=v;S.total+=v;drillKick=1;burst(crit?18:7,crit);
  const el=document.createElement('div');el.className='pop'+(crit?' crit':'');el.textContent='+'+fmt(v);el.style.left=(x-18+(Math.random()-.5)*40)+'px';el.style.top=(y-40)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),800);
@@ -452,6 +453,15 @@ function unitPop(d,k,dt){d.userData.tp=(d.userData.tp==null?k*.17:d.userData.tp)
  sum*=1.3;if(sum<=0)return;PV3.copy(d.position);PV3.y+=2.4*DS/2+1;PV3.project(cam);if(PV3.z>1||Math.abs(PV3.x)>1.05||Math.abs(PV3.y)>1.05)return;
  const e=UPOOL[upi++%UPOOL.length];e.classList.remove('go');void e.offsetWidth;e.textContent='+'+(sum<10?sum.toFixed(1):fmt(sum));e.style.left=((PV3.x+1)/2*innerWidth)+'px';e.style.top=((1-PV3.y)/2*innerHeight)+'px';e.classList.add('go')}
 
+// ---------- 활동 이벤트: 황금 결정 (화면이 켜져 있을 때만, 탭하면 보너스) ----------
+const gold=new THREE.Group();gold.visible=false;{const o=new THREE.Mesh(new THREE.OctahedronGeometry(1.5),new THREE.MeshStandardMaterial({color:0xffd23a,emissive:0xffa800,emissiveIntensity:2.2,metalness:.5,roughness:.25}));gold.add(o);const bm=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,26,8,1,true),new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.28,depthWrite:false,blending:THREE.AdditiveBlending}));bm.position.y=-13;gold.add(bm);gold.userData.o=o;const gl=new THREE.PointLight(0xffc040,25,22);gold.add(gl)}
+sc.add(gold);const goldHit=new THREE.Mesh(new THREE.SphereGeometry(4.2,8,6),new THREE.MeshBasicMaterial({visible:false}));gold.add(goldHit);
+let goldLife=0,goldNext=45+Math.random()*30;
+function spawnGold(){const R=N*.3;for(let t=0;t<40;t++){const a=Math.random()*6.283,r=8+Math.random()*R;const x=dg.position.x+Math.cos(a)*r,z=dg.position.z+Math.sin(a)*r;const gx=Math.round(x+N/2-.5),gz=Math.round(z+N/2-.5);if(gx<2||gz<2||gx>N-3||gz>N-3)continue;gold.position.set(x,surfY(gx+gz*N)+8,z);gold.updateMatrixWorld(true);const pv=gold.position.clone().project(cam);if(pv.z<1&&pv.x>-.85&&pv.x<.3&&pv.y>-.5&&pv.y<.75)break}goldLife=14;gold.visible=true;beep(880,.15,'sine',.06);setTimeout(()=>beep(1320,.2,'sine',.05),120)}
+function stepGold(dt){if(document.hidden)return;if(goldLife>0){goldLife-=dt;gold.userData.o.rotation.y+=dt*2.2;gold.position.y+=Math.sin(simT*2.5)*dt*.8;const s=goldLife<3?(.5+.5*Math.sin(simT*14)):1;gold.scale.setScalar(Math.max(.01,s));if(goldLife<=0)gold.visible=false}else if(S.total>150){goldNext-=dt;if(goldNext<=0){goldNext=50+Math.random()*50;spawnGold()}}}
+function popText(t,x,y,cls){const el=document.createElement('div');el.className='pop crit';el.textContent=t;el.style.left=(x-60)+'px';el.style.top=y+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),1500)}
+function tryGold(x,y){if(!gold.visible||goldLife<=0)return false;mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,cam);if(ray.intersectObject(goldHit,false).length===0)return false;
+ const v=Math.max(passive()*120,baseClick()*120);S.ore+=v;S.total+=v;gold.visible=false;goldLife=0;burst(30,true);beep(660,.3,'triangle',.08);setTimeout(()=>beep(990,.3,'triangle',.07),100);setTimeout(()=>beep(1480,.4,'triangle',.06),220);popText('황금 결정! +'+fmt(v),x,y-50);hud();save();return true}
 // ---------- 루프 ----------
 let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps');if(Q.get('fps'))fpsEl.style.display='block';
 let simT=0,autoT=0;
@@ -459,11 +469,12 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000
  drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
  for(const d of drones){stepUnit(d,dt);unitPop(d,d.userData.k,dt)}
  {const pa=passive(),ac=AG.auto*baseClick();const rate=pa+ac;if(rate>0&&!document.hidden){const g=rate*dt;S.ore+=g;S.total+=g;autoT+=dt;if(autoT>.5){autoT=0;if(AG.auto>0||pa>0)burst(2,false);hud();syncShop()}}}
- stepParticles(dt);stepWorld(dt,simT);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
+ stepParticles(dt);stepWorld(dt,simT);stepGold(dt);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  r.info.autoReset=false;r.info.reset();comp.render();
  frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+(r.info.render.triangles/1000|0)+'k tri · '+r.info.render.calls+' calls/frame · props '+props.length+' · 상자 '+(N*N+bodyCount);window.__fps=f}}
 requestAnimationFrame(loop);window.__ready=true;const drillScreen=()=>{const v=new THREE.Vector3();hit.getWorldPosition(v);v.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
-window.__td={openTree,SK,AG,passive,buyGen,props:props.length,inst:N*N+bodyCount,S,tap:()=>tap(...drillScreen()),N,frac,buySkill};
+window.__td={spawnGold,gold,tryGold,openTree,SK,AG,passive,buyGen,props:props.length,inst:N*N+bodyCount,S,tap:()=>tap(...drillScreen()),N,frac,buySkill};
+if(Q.get('gold')){S.total=Math.max(S.total,200);spawnGold()}
 if(Q.get('sk')){for(const id of Q.get('sk').split(','))if(BYID[id])S.sk[id]=1;recompute()}
 if(Q.get('tz')){tv.z=+Q.get('tz');tv.y=+(Q.get('ty')||-420)}
 if(Q.get('tree')){const n=+Q.get('tree');for(let g=0;g<n;g++){const s=nextSkill();if(!s)break;S.sk[s.id]=1}recompute();S.ore=3000;syncShop();openTree();const nn=nextSkill();if(nn)showInfo(nn.id);if(Q.get('inv'))showInv()}
@@ -471,7 +482,7 @@ if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*
  const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
  S.ore=1e9;const n0=Object.keys(S.sk).length;out.lockedBlocked=!buySkill('mine4');out.b1=buySkill('mine1');out.b2=buySkill('mine2');out.b3=buySkill('mine3');out.b4=buySkill('mine4');out.pow=AG.pow;out.skills=Object.keys(S.sk).length-n0;out.count=SK.length;
  S.ore=1e6;buyGen(0);buyGen(0);out.gens=S.g[0];out.passive=+passive().toFixed(3);S.ore=0;buyGen(5);out.genBlocked=S.g[5]===0;
- let g=0;while(g++<400){const s=nextSkill();if(!s)break;S.ore=1e16;buySkill(s.id)}out.allBought=Object.keys(S.sk).length===SK.length;out.drones=drones.length;out.fracMax=+frac().toFixed(3);
+ let g=0;while(g++<400){const s=nextSkill();if(!s)break;S.ore=1e16;buySkill(s.id)}out.allBought=Object.keys(S.sk).length===SK.length;out.drones=drones.length;{spawnGold();const sp=gold.position.clone().project(cam);const n=S.ore;const ok=tryGold((sp.x+1)/2*innerWidth,(1-sp.y)/2*innerHeight);out.goldOk=ok&&S.ore>n}out.fracMax=+frac().toFixed(3);
  S.ore=0;out.noMoneyBlocked=!buySkill('mine1');S.sk={};recompute();
  out.bit=(()=>{const b=new THREE.Box3().setFromObject(bit);return [bit.children.length,b.min.y.toFixed(1),b.max.y.toFixed(1),bit.visible]})();out.err=window.__err||null;const e=document.createElement('pre');e.id='testout';e.textContent=JSON.stringify(out);document.body.appendChild(e)}
 </script></body></html>
