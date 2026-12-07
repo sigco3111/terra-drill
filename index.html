@@ -1,10 +1,10 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>테라 드릴</title>
 <style>
 @font-face{font-family:G;src:url(g.woff2)}
 *{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:G,sans-serif;color:#e8e2d0;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%;-webkit-text-size-adjust:100%;-webkit-touch-callout:none;background:#111;font-family:G,sans-serif;color:#e8e2d0;touch-action:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .top{position:fixed;left:0;right:0;top:0;height:42px;background:linear-gradient(#1c1612,#14100d);border-bottom:1px solid #b8923f;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:15px;z-index:3}
 .top b{color:#e8c46a;font-weight:normal}
@@ -20,7 +20,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:G,san
 @keyframes pp{to{transform:translateY(-60px);opacity:0}}
 #fps{position:fixed;left:8px;top:48px;font-size:11px;color:#9f9;z-index:5;display:none}
 #hint{white-space:nowrap;position:fixed;left:50%;bottom:60px;transform:translateX(-50%);font-size:15px;color:#ffe9a8;text-shadow:0 1px 0 #000;z-index:3;pointer-events:none;transition:opacity 1s}
-button{font-family:inherit}
+button{font-family:inherit;touch-action:manipulation}.up,.chip,.ib{touch-action:manipulation}
 #tree{position:fixed;inset:0;z-index:8;background:#0b0a12ee;display:none}
 #tree canvas{width:100%;height:100%;touch-action:none;display:block}
 #tclose{position:absolute;right:10px;top:10px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:8px 14px;font-size:14px}
@@ -39,6 +39,14 @@ button{font-family:inherit}
 <div class="bar"><span>지표 녹화 <b id="pct">0%</b></span><div class="meter"><i id="mt"></i></div><span id="sub"></span></div>
 <div id="shop"></div><div id="tree"><canvas id="tcv"></canvas><div id="ttitle"></div><button id="tclose">닫기</button><button id="tsnd" style="position:absolute;right:10px;top:54px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">소리 켬</button><button id="tinv" style="position:absolute;left:12px;top:40px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">보유 아이템</button><div id="inv"></div><div id="chips"></div><button id="trst" style="position:absolute;right:10px;top:90px;border:1px solid #7a4a3a;background:#14100d;color:#d9a08a;padding:6px 12px;font-size:13px">처음부터</button><div id="tinfo">별을 눌러 아이템을 확인하세요</div></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script>
+// 페이지 확대 방지 (iOS Safari는 user-scalable을 무시하므로 제스처 이벤트를 직접 막는다)
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+</script>
 <script>window.addEventListener('error',e=>{window.__err=String(e.message)})</script>
 <script type="module">
 import * as THREE from 'three';
