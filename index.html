@@ -284,7 +284,7 @@ function buySkill(id){const s=BYID[id];if(!s||!avail(s)||S.ore<s.cost)return fal
 function nextSkill(){let b=null;for(const s of SK)if(avail(s)&&(!b||s.cost<b.cost))b=s;return b}
 let shopBuilt=false;const gcards=[];let sCard,tCard;
 S.rv=S.rv||{};
-function buyGen(i){const c=gCost(i,S.g[i]);if(S.ore<c)return;S.ore-=c;S.g[i]++;recompute();syncDrones();beep(300+i*40,.08,'triangle',.05);hud();syncShop();save()}
+function buyGen(i){const c=gCost(i,S.g[i]);if(S.ore<c)return;S.ore-=c;S.g[i]++;recompute();syncDrones();{const W=['sine','square','sawtooth','triangle','sine','triangle','sawtooth','square','sine','triangle'][i],f=220+i*55;beep(f,.1,W,.05);setTimeout(()=>beep(f*1.5,.14,W,.045),70)}hud();syncShop();save()}
 function syncShop(){const el=$('shop');
  if(!shopBuilt){shopBuilt=true;sCard=document.createElement('div');sCard.className='up';sCard.addEventListener('pointerdown',e=>{e.stopPropagation();const s=nextSkill();if(s)buySkill(s.id)});el.appendChild(sCard);
   tCard=document.createElement('div');tCard.className='up can';tCard.addEventListener('pointerdown',e=>{e.stopPropagation();openTree()});el.appendChild(tCard);
