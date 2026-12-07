@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:G,san
 .bar{position:fixed;left:0;right:0;bottom:0;height:36px;background:#14100d;border-top:1px solid #b8923f;font-size:12px;display:flex;align-items:center;padding:0 14px;gap:14px;color:#bbb;z-index:3}
 .meter{flex:1;max-width:260px;height:8px;background:#2a2119;border:1px solid #6b5a3a}.meter i{display:block;height:100%;width:0;background:#7bc76a}
 #sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#shop{position:fixed;right:10px;bottom:46px;width:210px;z-index:3;display:flex;flex-direction:column;gap:6px}
+#shop{position:fixed;right:10px;bottom:46px;width:190px;z-index:3;display:flex;flex-direction:column;gap:6px}
 .up{border:1px solid #b8923f;background:#14100dd0;padding:5px 8px;font-size:11px;line-height:1.3;color:#e8e2d0}
 .up.off{opacity:.45}.up.can{border-color:#ffe9a8;box-shadow:0 0 8px #ffd98066}
 .up b{color:#e8c46a;font-weight:normal}.up span{color:#9bd48a}
@@ -27,9 +27,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:G,san
 <div class="bar"><span>지표 녹화 <b id="pct">0%</b></span><div class="meter"><i id="mt"></i></div><span id="sub"></span></div>
 <div id="shop"></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script>window.addEventListener('error',e=>{window.__err=String(e.message)})</script>
 <script type="module">
 import * as THREE from 'three';
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
+import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -129,32 +131,47 @@ const used=new Set();
 function surfY(i){return isLake(i)?lakeLevel:H[i]}
 function scatter(src,cond,count,s0,s1,need,seed,kill){let k=0,t=0;
  while(k<count&&t<count*40){t++;const x=2+Math.floor(hash(t,seed,1)*(N-4)),z=2+Math.floor(hash(t,seed,2)*(N-4));const i=x+z*N;
-  if(used.has(i)||isLake(i)||!cond(i)||Math.hypot(x-drillX,z-drillZ)<5)continue;used.add(i);k++;
+  if(used.has(i)||isLake(i)||!cond(i)||Math.hypot(x-drillX,z-drillZ)<8)continue;used.add(i);k++;
   const o=src.clone();const s=s0+hash(x,z,3)*(s1-s0);o.scale.setScalar(s);o.position.set(x-N/2+.5,surfY(i),z-N/2+.5);o.rotation.y=hash(x,z,6)*6.28;
   o.visible=need==null;sc.add(o);props.push({o,i,need,s,t:0,kill})}}
 const dens=N*N/676; // 26x26 기준 밀도
-scatter(CR,i=>true,Math.round(40*dens*.25),.8,1.3,null,11,.9);
+scatter(CR,i=>true,Math.round(40*dens*.12),.8,1.3,null,11,.9);
 scatter(DT,i=>true,Math.round(30*dens*.3),1.0,1.4,null,12,.5);
 scatter(T2,i=>true,Math.round(34*dens*.45),.4,.6,.18,13);
 scatter(T1,i=>true,Math.round(30*dens*.45),.35,.55,.4,14);
 scatter(T3,i=>true,Math.round(30*dens*.45),.35,.55,.65,15);
 scatter(FL,i=>true,Math.round(70*dens*.5),1.0,1.6,.3,16);
 
-// ---------- 드릴 (임시: 상자 조립. 카탈로그 모델로 교체 예정) ----------
+// ---------- 드릴 (Kenney Space Kit 부품 조립 + 회전 날) ----------
+async function kit(n,size,axis){const mtl=await new Promise(res=>new MTLLoader().setPath('assets/spacekit/').load(n+'.mtl',res,undefined,()=>res(null)));
+ const l=new OBJLoader();if(mtl){mtl.preload();l.setMaterials(mtl)}
+ const o=await new Promise(res=>l.setPath('assets/spacekit/').load(n+'.obj',res));
+ o.traverse(k=>{if(k.isMesh){k.castShadow=true;k.receiveShadow=true;const ms=Array.isArray(k.material)?k.material:[k.material];ms.forEach(m=>{if(m.shininess!==undefined)m.shininess=10})}});
+ const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());o.scale.setScalar(size/(axis==='y'?sz.y:Math.max(sz.x,sz.z)));
+ bb.setFromObject(o);const c=bb.getCenter(new THREE.Vector3());o.position.set(-c.x,-bb.min.y,-c.z);const g=new THREE.Group();g.add(o);return g}
+const [K_barrel,K_frame,K_dish,K_robot,K_ore,K_oreT]=await Promise.all([kit('barrelLarge',3.6),kit('metalStructure',5.2,'y'),kit('satelliteDish',2.4),kit('robot',2.2),kit('rocksOre',2.2),kit('rocksTallOre',2.2)]);
+scatter(K_ore,i=>true,Math.round(40*dens*.14),.9,1.5,null,17,.6);
+scatter(K_oreT,i=>true,Math.round(40*dens*.1),.9,1.4,null,18,.6);
 const dg=new THREE.Group();
-function box(w,h,d,x,y,z,c,em){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,roughness:.6,metalness:.3,emissive:em||0,emissiveIntensity:em?1.2:0}));m.position.set(x,y+h/2,z);m.castShadow=true;m.receiveShadow=true;dg.add(m);return m}
-box(4,1,4,0,0,0,0x8e949c);box(3,.5,3,0,1,0,0x5d636b);box(1.6,3.2,1.6,0,1.5,0,0xd8dde2);box(2.2,.6,2.2,0,4.7,0,0xe0782e);
-const bit=new THREE.Group();const b1=new THREE.Mesh(new THREE.BoxGeometry(.8,2.4,.8),new THREE.MeshStandardMaterial({color:0xe0782e,roughness:.5,metalness:.4}));b1.position.y=.4;b1.castShadow=true;bit.add(b1);dg.add(bit);
-for(const s of [[-1.8,-1.8],[1.8,-1.8],[-1.8,1.8],[1.8,1.8]])box(.6,.6,.6,s[0],1,s[1],0xe0782e);
-box(.5,.5,.5,0,5.3,0,0xffd36b,0xffaa33);
-const lamp=new THREE.PointLight(0xffd9a0,30,14);lamp.position.set(0,6,0);dg.add(lamp);
-dg.position.set(drillX-N/2+.5,base,drillZ-N/2+.5);dg.scale.setScalar(1.5);sc.add(dg);
+const frame=K_frame.clone();frame.scale.multiplyScalar(1.0);dg.add(frame);
+const cap2=K_barrel.clone();cap2.position.y=5.0;dg.add(cap2);
+const dish=K_dish.clone();dish.position.set(2.9,0,-1.6);dish.rotation.y=-.8;dg.add(dish);
+const bit=new THREE.Group();
+{const mm=new THREE.MeshStandardMaterial({color:0xe9eef2,roughness:.4,metalness:.6});const mo=new THREE.MeshStandardMaterial({color:0xe0782e,roughness:.5,metalness:.4});
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,5,8),mm);shaft.position.y=2.6;bit.add(shaft);
+ for(let k=0;k<4;k++){const r2=new THREE.Mesh(new THREE.TorusGeometry(.5-.04*k,.1,5,10),mo);r2.rotation.x=1.5708;r2.position.y=.4+k*.45;bit.add(r2)}
+ const tip=new THREE.Mesh(new THREE.ConeGeometry(.55,1.6,8),mo);tip.rotation.x=3.1416;tip.position.y=-.5;bit.add(tip);
+ bit.traverse(k=>{if(k.isMesh){k.castShadow=true}})}
+bit.position.y=1.0;dg.add(bit);
+const glow=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),new THREE.MeshStandardMaterial({color:0xffd36b,emissive:0xffaa33,emissiveIntensity:2}));glow.position.y=6.7;dg.add(glow);
+const lamp=new THREE.PointLight(0xffd9a0,30,14);lamp.position.set(0,7,0);dg.add(lamp);
+dg.position.set(drillX-N/2+.5,base,drillZ-N/2+.5);dg.scale.setScalar(2.0);sc.add(dg);
 // 투명 클릭 판정
-const hit=new THREE.Mesh(new THREE.BoxGeometry(6,8,6),new THREE.MeshBasicMaterial({visible:false}));hit.position.set(0,3,0);dg.add(hit);
+const hit=new THREE.Mesh(new THREE.BoxGeometry(7,9,7),new THREE.MeshBasicMaterial({visible:false}));hit.position.set(0,4,0);dg.add(hit);
 
 // ---------- 드론 (임시 상자) ----------
-const drones=[];const dgeo=new THREE.BoxGeometry(.8,.6,.8),dm=new THREE.MeshStandardMaterial({color:0xe9eef2,metalness:.4,roughness:.4}),dem=new THREE.MeshBasicMaterial({color:0x6be0ff});
-function addDrone(k){const d=new THREE.Group();const b=new THREE.Mesh(dgeo,dm);b.castShadow=true;d.add(b);const e=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3),dem);e.position.set(0,.1,.45);d.add(e);d.userData={k};sc.add(d);drones.push(d)}
+const drones=[];
+function addDrone(k){const d=new THREE.Group();const m=K_robot.clone();m.rotation.y=Math.PI/2;d.add(m);d.userData={k};sc.add(d);drones.push(d)}
 
 // ---------- 입자 ----------
 const PN=80;const pg=new THREE.BufferGeometry();const pp=new Float32Array(PN*3),pv=new Float32Array(PN*3),pl=new Float32Array(PN);
@@ -190,7 +207,7 @@ const frac=()=>1-Math.exp(-S.total/K);
 let greenN=0;
 function syncShop(){const el=$('shop');el.innerHTML='';for(const k in UP){const u=UP[k],l=S.lv[k],mx=u.max!=null&&l>=u.max;const c=cost(k);
  const d=document.createElement('div');d.className='up'+(mx?' off':S.ore>=c?' can':' off');d.dataset.k=k;
- d.innerHTML='<b>'+u.n+' Lv.'+l+'</b><br><span>'+(mx?'최대':u.d(l))+'</span>'+(mx?'':'<br>비용 '+fmt(c));
+ d.title=mx?'최대':u.d(l);d.innerHTML='<b>'+u.n+' Lv.'+l+'</b> <span>'+(mx?'최대':fmt(c))+'</span>';
  d.addEventListener('pointerdown',e=>{e.stopPropagation();buy(k)});el.appendChild(d)}}
 function buy(k){const u=UP[k];if(u.max!=null&&S.lv[k]>=u.max)return;const c=cost(k);if(S.ore<c)return;S.ore-=c;S.lv[k]++;if(k==='drone')addDrone(S.lv.drone-1);hud();syncShop();save()}
 function stageOf(f){return f<.33?['1단계 · 붉은 황무지','드릴을 눌러 광물을 모으세요']:f<.66?['2단계 · 이끼와 호수','땅이 푸르게 변하고 있어요']:f<.999?['3단계 · 숲','숲이 번지는 중']:['4단계 · 푸른 행성','완성. 계속 채굴해도 좋아요']}
@@ -233,11 +250,17 @@ document.addEventListener('visibilitychange',save);
 let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps');if(Q.get('fps'))fpsEl.style.display='block';
 let simT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;simT+=dt;
- drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);dg.position.y=base-drillKick*.25;dg.scale.set(1.5,1.5*(1-drillKick*.03),1.5);
- for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,S.lv.drone));const rr=7+(k%2)*2;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
-  const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+2.1+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
+ drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(2,2*(1-drillKick*.03),2);
+ for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,S.lv.drone));const rr=9+(k%2)*2.5;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
+  const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
  stepParticles(dt);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  comp.render();
  frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+r.info.render.triangles+' tri · '+r.info.render.calls+' calls';window.__fps=f}}
-requestAnimationFrame(loop);window.__ready=true;window.__td={S,tap:()=>tap(innerWidth/2,innerHeight*.55),N,frac};
+requestAnimationFrame(loop);window.__ready=true;const drillScreen=()=>{const v=new THREE.Vector3();hit.getWorldPosition(v);v.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
+window.__td={S,tap:()=>tap(...drillScreen()),N,frac,buy};
+if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*.5);return S.ore===n})();out.missIgnored=miss;
+ const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
+ S.ore=1e6;const before={...S.lv};for(const k of ['pow','crit','drone','combo'])buy(k);out.bought=Object.keys(S.lv).every(k=>S.lv[k]===before[k]+1);out.drones=drones.length;out.shopRows=document.querySelectorAll('.up').length;
+ S.ore=0;buy('drone');out.noMoneyBlocked=S.lv.drone===1;
+ out.err=window.__err||null;const e=document.createElement('pre');e.id='testout';e.textContent=JSON.stringify(out);document.body.appendChild(e)}
 </script></body></html>
