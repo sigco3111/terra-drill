@@ -31,6 +31,9 @@ export const WORLD={
 const CROSS={ air1:['mine2'],water1:['mine2'],air11:['water2'],water4:['air7'],soil1:['water1'],soil3:['water4'],soil6:['water7'],soil12:['air11'],
  eco1:['soil3'],eco2:['soil6'],eco3:['soil8'],eco7:['water9'],eco8:['soil12'],civ1:['mine3'],civ5:['mine10'],civ15:['soil13','eco10'],
  mine19:['civ5'],mine22:['mine18'],civ20:['mine23'],air22:['civ12'],water20:['air16'],soil19:['water15'],eco20:['eco16'],civ24:['soil24','eco24','air24','water24']};
+// 계통 안의 선행 관계: 두 번 갈라졌다가 합쳐지는 나무 모양
+export const PAR={2:[1],3:[2],4:[3],5:[4],6:[4],7:[5],8:[6],9:[7],10:[8],11:[9],12:[10],13:[11,12],14:[13],15:[14],16:[15],17:[15],18:[16],19:[17],20:[18],21:[19],22:[20],23:[21],24:[22,23]};
+export const LOC={1:[0,1],2:[0,2],3:[0,3],4:[0,4],5:[-1,5],6:[1,5],7:[-1,6],8:[1,6],9:[-1,7],10:[1,7],11:[-1,8],12:[1,8],13:[0,9],14:[0,10],15:[0,11],16:[-1,12],17:[1,12],18:[-1,13],19:[1,13],20:[-1,14],21:[1,14],22:[-1,15],23:[1,15],24:[0,16]};
 const OFF={mine:0,air:3,water:3,soil:5,eco:8,civ:7};
 export const SK=[];export const BYID={};
 BR.forEach((b,bi)=>{const fx=FX[b.id].split(' ');for(let k=1;k<=24;k++){
@@ -40,7 +43,7 @@ BR.forEach((b,bi)=>{const fx=FX[b.id].split(' ');for(let k=1;k<=24;k++){
  else if(ch==='K'){eff.combo=n/100;txt='연타 보너스 한도 +'+n+'%'}else if(ch==='D'){eff.drone=n;txt='보조 드론 +'+n+'기 (클릭마다 +15%)'}
  else if(ch==='R'){eff.rare=n/100;txt='희귀 광물 확률 +'+n+'% (10배)'}else{eff.mul=.01;txt='수익 +1%'}
  const world=WORLD[id]||null;
- const req=[];if(k>1)req.push(b.id+(k-1));for(const c of(CROSS[id]||[]))req.push(c);
+ const req=[];for(const pk of (PAR[k]||[]))req.push(b.id+pk);for(const c of(CROSS[id]||[]))req.push(c);
  const cost=Math.round(60*Math.pow(1.5,k-1+OFF[b.id])*(1+bi*.02)*(b.id==="mine"&&k<=3?.25:1));
  const s={id,br:b.id,bi,k,name:NAMES[b.id][k-1],eff,txt,world,req,cost};SK.push(s);BYID[id]=s}});
 
