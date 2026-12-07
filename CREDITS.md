@@ -6,3 +6,4 @@
 - Rendering approach inspired by sigco3111/emberwatch (MIT, from Cinderwatch); no code copied as-is.
 - Kenney "Generic Items" (CC0, License.txt checked in the downloaded zip) — 144 skill item icons, cropped and resized — assets/icons
 - Clouds: low-poly faceted clouds (Innerscene 3D Parts Library, CC0), assets/cloud/
+- Fog cloud sprites (default clouds, canvas radial-gradient puffs + SpriteMaterial settings in index.html): original code by sigco3111, MIT License, Copyright (c) 2026 sigco3111. Also registered as sigco3111/assets-code terra-drill-fog-cloud-sprites (MIT, decided 2026-12-08)
