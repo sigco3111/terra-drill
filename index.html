@@ -17,6 +17,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;position
 .up.off{opacity:.45}.up.can{border-color:#ffe9a8;box-shadow:0 0 8px #ffd98066}
 .up b{color:#e8c46a;font-weight:normal}.up span{color:#9bd48a}
 .pop{position:fixed;font-size:17px;color:#ffe9a8;text-shadow:0 1px 0 #000,0 0 6px #ff9a3a;pointer-events:none;z-index:4;animation:pp .8s ease-out forwards}
+.pop.auto{font-size:19px;color:#aef3ff;text-shadow:0 1px 0 #000,0 0 8px #2ad4ff;font-weight:700}
 .pop.crit{font-size:26px;color:#fff3b0}
 @keyframes pp{to{transform:translateY(-60px);opacity:0}}
 @keyframes up1{0%{opacity:0;transform:translate(-50%,0) scale(.8)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-46px) scale(1)}}
@@ -541,10 +542,12 @@ function fireEra(m){const e=Math.min(9,m-3),nm=ERAN[e-1],col=new THREE.Color().s
  [392,523,659,784,1047,1319].forEach((fq,i)=>setTimeout(()=>beep(fq,.35,'triangle',.07),i*120));burst(60,true);achBtn();hud();save()}
 // ---------- 루프 ----------
 let SHN=3,qLvl=0,lowN=0;let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps');if(Q.get('fps'))fpsEl.style.display='block';
-let simT=0,autoT=0,achT=2;
+let simT=0,autoT=0,achT=2;let autoFxT=0;function autoFx(){if(!(AG.auto>0)||document.hidden||typeof drillScreen!=='function')return;const iv=Math.max(.3,1/AG.auto),v=baseClick()*AG.auto*iv;drillKick=Math.max(drillKick,.6);burst(3,false);const[x,y]=drillScreen();const el=document.createElement('div');el.className='pop auto';el.textContent='⛏ +'+fmt(v);el.style.left=(x-30+(Math.random()-.5)*50)+'px';el.style.top=(y-60+(Math.random()-.5)*20)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),900)}
+
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;simT+=dt;
  drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
  for(const d of drones){stepUnit(d,dt);unitPop(d,d.userData.k,dt)}
+ {if(AG.auto>0){autoFxT+=dt;const iv=Math.max(.3,1/AG.auto);if(autoFxT>=iv){autoFxT=0;autoFx()}}}
  {const pa=passive(),ac=AG.auto*baseClick();const rate=pa+ac;if(rate>0&&!document.hidden){const g=rate*dt;S.ore+=g;S.total+=g;autoT+=dt;if(autoT>.5){autoT=0;if(AG.auto>0||pa>0)burst(2,false);hud();syncShop()}}}
  {const m=S.total>=1?Math.floor(Math.log10(S.total)):0;if(S.ms===undefined)S.ms=m;else if(m>S.ms&&m>=3){S.ms=m;if(m>=4)fireEra(m);else{popText('누적 '+fmt(Math.pow(10,m))+' 달성!',innerWidth/2,110);[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle',.07),i*110));burst(26,true)}}else if(m>S.ms)S.ms=m}
  achT-=dt;if(achT<=0){achT=1;achCheck()}stepEra(dt);stepParticles(dt);stepWorld(dt,simT);stepGold(dt);stepMeteors(dt);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
