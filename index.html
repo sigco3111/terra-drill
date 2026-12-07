@@ -406,8 +406,9 @@ document.addEventListener('visibilitychange',save);
 
 // ---------- 스킬로 열리는 하늘/생명 연출 ----------
 const WLD=new THREE.Group();sc.add(WLD);
-const clouds=new THREE.Group();
-{const U=3.2,cg=new THREE.BoxGeometry(U,U*.8,U),cm=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xb4b8c8});const tmp=new THREE.Matrix4(),col=new THREE.Color();
+const clouds=new THREE.Group();const CS=Q.get('cloud')||'f';
+function cloudPos(g,c){g.position.set((hash(c,1,9)-.5)*N*1.4,N*.38+hash(c,2,9)*N*.12,(hash(c,3,9)-.5)*N*1.4)}
+if(CS==='v'){{const U=3.2,cg=new THREE.BoxGeometry(U,U*.8,U),cm=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xb4b8c8});const tmp=new THREE.Matrix4(),col=new THREE.Color();
 for(let c=0;c<Math.round(12*N/96);c++){const cells=[];const w=3+Math.floor(hash(c,5,5)*4),d=2+Math.floor(hash(c,6,6)*3);
  for(let x=0;x<w;x++)for(let z=0;z<d;z++){const ex=(x-(w-1)/2)/(w/2),ez=(z-(d-1)/2)/(d/2);const r=ex*ex+ez*ez;if(r<=1.05+hash(c,x,z)*.25)cells.push([x,0,z,r])}
  const lv2=cells.filter(q=>q[3]<.55&&hash(c,q[0]+9,q[2]+3)>.2).map(q=>[q[0],1,q[2],q[3]]);const lv3=lv2.filter(q=>q[3]<.2&&hash(c,q[0]+4,q[2]+8)>.3).map(q=>[q[0],2,q[2],q[3]]);
@@ -415,6 +416,17 @@ for(let c=0;c<Math.round(12*N/96);c++){const cells=[];const w=3+Math.floor(hash(
  all.forEach((q,i)=>{tmp.makeTranslation((q[0]-(w-1)/2)*U,q[1]*U*.8,(q[2]-(d-1)/2)*U);im.setMatrixAt(i,tmp);col.setHex(q[1]===0?0xd6deee:q[1]===1?0xf0f4fb:0xffffff);im.setColorAt(i,col)});
  const g=new THREE.Group();g.add(im);g.scale.setScalar(.9+hash(c,7,7)*.9);g.rotation.y=hash(c,8,8)>.5?0:Math.PI/2;
  g.position.set((hash(c,1,9)-.5)*N*1.4,N*.38+hash(c,2,9)*N*.12,(hash(c,3,9)-.5)*N*1.4);clouds.add(g)}}
+}
+else if(CS==='f'){
+ const geos=await Promise.all([1,2,3].map(i=>new Promise(res=>ldr.load('assets/cloud/cloud'+i+'.obj',o=>{let g=null;o.traverse(k=>{if(k.isMesh)g=k.geometry});g.computeBoundingBox();const bb=g.boundingBox;const w=bb.max.x-bb.min.x;g.translate(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);g.scale(1/w,1/w,1/w);g.computeVertexNormals();res(g)}))));
+ const fm=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xa8adc0,flatShading:true});
+ for(let c=0;c<Math.round(9*N/96);c++){const m=new THREE.Mesh(geos[c%3],fm);const w=30+hash(c,7,7)*30;m.scale.set(w,w*.55,w*.8);m.rotation.y=hash(c,8,8)*6.28;cloudPos(m,c);clouds.add(m)}}
+else{
+ const cv=document.createElement('canvas');cv.width=256;cv.height=128;const x=cv.getContext('2d');
+ const puffs=[[70,78,38],[110,62,46],[150,68,44],[188,80,34],[130,86,40],[90,92,30],[170,92,30]];
+ for(const[px,py,pr]of puffs){const gr=x.createRadialGradient(px,py,0,px,py,pr);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(.6,'rgba(250,250,255,.7)');gr.addColorStop(1,'rgba(245,245,255,0)');x.fillStyle=gr;x.fillRect(0,0,256,128)}
+ const ct=new THREE.CanvasTexture(cv);ct.colorSpace=THREE.SRGBColorSpace;const sm2=new THREE.SpriteMaterial({map:ct,transparent:true,opacity:.9,depthWrite:false,fog:false});
+ for(let c=0;c<Math.round(11*N/96);c++){const s=new THREE.Sprite(sm2);const w=45+hash(c,7,7)*45;s.scale.set(w,w*.45,1);cloudPos(s,c);clouds.add(s)}}
 clouds.visible=false;WLD.add(clouds);
 const RN=1800;const rg=new THREE.BufferGeometry();const rp=new Float32Array(RN*3);for(let i=0;i<RN;i++){rp[i*3]=(Math.random()-.5)*N;rp[i*3+1]=Math.random()*N*.5;rp[i*3+2]=(Math.random()-.5)*N}
 rg.setAttribute('position',new THREE.BufferAttribute(rp,3));const rain=new THREE.Points(rg,new THREE.PointsMaterial({color:0xbfe6ff,size:.35,transparent:true,opacity:.7,depthWrite:false}));rain.visible=false;rain.frustumCulled=false;WLD.add(rain);

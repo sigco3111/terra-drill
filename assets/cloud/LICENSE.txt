@@ -1,0 +1,2 @@
+cloud1-3.obj: converted from "Low-poly faceted clouds, set of 3" (GLB), Innerscene 3D Parts Library, original model released under CC0 1.0.
+Source: https://www.innerscene.com/tools/library/3d-parts/low-poly-faceted-clouds-set-of-3-02c1b377
