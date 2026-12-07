@@ -20,6 +20,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:G,san
 @keyframes pp{to{transform:translateY(-60px);opacity:0}}
 #fps{position:fixed;left:8px;top:48px;font-size:11px;color:#9f9;z-index:5;display:none}
 #hint{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);font-size:15px;color:#ffe9a8;text-shadow:0 1px 0 #000;z-index:3;pointer-events:none;transition:opacity 1s}
+button{font-family:inherit}
 #tree{position:fixed;inset:0;z-index:8;background:#0b0a12ee;display:none}
 #tree canvas{width:100%;height:100%;touch-action:none;display:block}
 #tclose{position:absolute;right:10px;top:10px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:8px 14px;font-size:14px}
@@ -278,6 +279,7 @@ let rstArm=0;$('trst').addEventListener('click',()=>{const n=Date.now();if(n-rst
 // ---------- 스킬 트리 UI (별자리 지도) ----------
 const NP={};{BR.forEach((b,bi)=>{const a=bi*Math.PI/3-Math.PI/2;for(let k=1;k<=24;k++){const r=70+k*36,sw=Math.sin(k*.9+bi)*16;const ca=Math.cos(a),sa=Math.sin(a);NP[b.id+k]=[ca*r-sa*sw,sa*r+ca*sw]}})}
 const tc=$('tcv'),tx=tc.getContext('2d');let tv={x:0,y:0,z:.55},tsel=null,tdrag=null,tp=new Map(),tpinch=0,tz0=1;
+document.fonts&&document.fonts.load('13px G','채굴').then(()=>drawTree());
 function openTree(){$('tree').style.display='block';resizeTree();drawTree()}
 function resizeTree(){const d=Math.min(2,devicePixelRatio||1);tc.width=innerWidth*d;tc.height=innerHeight*d;tc._d=d}
 $('tclose').addEventListener('click',()=>{$('tree').style.display='none'});
@@ -286,10 +288,10 @@ function drawTree(){if($('tree').style.display!=='block')return;const d=tc._d||1
  tx.lineWidth=1.5;for(const s of SK){const p=w2s(NP[s.id]);for(const r of s.req){const q=w2s(NP[r]);tx.strokeStyle=owned(s.id)?BR[s.bi].color:owned(r)?'#ffe9a8aa':'#ffffff22';tx.beginPath();tx.moveTo(q[0],q[1]);tx.lineTo(p[0],p[1]);tx.stroke()}}
  const R=Math.max(5,13*tv.z);for(const s of SK){const p=w2s(NP[s.id]);if(p[0]<-30||p[1]<-30||p[0]>innerWidth+30||p[1]>innerHeight+30)continue;const c=BR[s.bi].color,o=owned(s.id),a=avail(s);
   tx.beginPath();tx.arc(p[0],p[1],R,0,6.283);tx.fillStyle=o?c:a?'#1a1620':'#100e16';tx.fill();tx.lineWidth=a?3:1.5;tx.strokeStyle=o?'#fff':a?(S.ore>=s.cost?'#ffe9a8':c):'#ffffff33';tx.stroke();
-  if(s.world){tx.fillStyle=o?'#000':'#9bd48a';tx.font=(R*1.1)+'px sans-serif';tx.textAlign='center';tx.textBaseline='middle';tx.fillText('✿',p[0],p[1]+1)}
-  if(tv.z>.9){tx.fillStyle=o?'#fff':'#aaa';tx.font='11px sans-serif';tx.textAlign='center';tx.textBaseline='top';tx.fillText(s.name,p[0],p[1]+R+3)}
+  if(s.world){tx.fillStyle=o?'#000':'#9bd48a';tx.font=(R*1.1)+'px G,sans-serif';tx.textAlign='center';tx.textBaseline='middle';tx.fillText('✿',p[0],p[1]+1)}
+  if(tv.z>.9){tx.fillStyle=o?'#fff':'#aaa';tx.font='11px G,sans-serif';tx.textAlign='center';tx.textBaseline='top';tx.fillText(s.name,p[0],p[1]+R+3)}
   if(tsel===s.id){tx.beginPath();tx.arc(p[0],p[1],R+6,0,6.283);tx.strokeStyle='#fff';tx.lineWidth=1;tx.stroke()}}
- tx.fillStyle='#fff';tx.font='13px sans-serif';tx.textAlign='center';BR.forEach((b,bi)=>{const p=w2s([Math.cos(bi*Math.PI/3-Math.PI/2)*40,Math.sin(bi*Math.PI/3-Math.PI/2)*40]);tx.fillStyle=b.color;tx.fillText(b.name,p[0],p[1])});
+ tx.fillStyle='#fff';tx.font='13px G,sans-serif';tx.textAlign='center';BR.forEach((b,bi)=>{const p=w2s([Math.cos(bi*Math.PI/3-Math.PI/2)*40,Math.sin(bi*Math.PI/3-Math.PI/2)*40]);tx.fillStyle=b.color;tx.fillText(b.name,p[0],p[1])});
  $('ttitle').textContent='스킬 '+Object.keys(S.sk).length+'/'+SK.length+' · 광물 '+fmt(S.ore)}
 function showInfo(id){tsel=id;const s=BYID[id];const o=owned(id),a=avail(s);
  const reqTxt=s.req.filter(r=>!owned(r)).map(r=>BYID[r].name).join(', ');
