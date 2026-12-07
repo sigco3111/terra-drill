@@ -19,7 +19,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:G,san
 .pop.crit{font-size:26px;color:#fff3b0}
 @keyframes pp{to{transform:translateY(-60px);opacity:0}}
 #fps{position:fixed;left:8px;top:48px;font-size:11px;color:#9f9;z-index:5;display:none}
-#hint{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);font-size:15px;color:#ffe9a8;text-shadow:0 1px 0 #000;z-index:3;pointer-events:none;transition:opacity 1s}
+#hint{white-space:nowrap;position:fixed;left:50%;bottom:60px;transform:translateX(-50%);font-size:15px;color:#ffe9a8;text-shadow:0 1px 0 #000;z-index:3;pointer-events:none;transition:opacity 1s}
 button{font-family:inherit}
 #tree{position:fixed;inset:0;z-index:8;background:#0b0a12ee;display:none}
 #tree canvas{width:100%;height:100%;touch-action:none;display:block}
@@ -365,7 +365,17 @@ const bfM=new THREE.MeshBasicMaterial({color:0xffb347,side:THREE.DoubleSide}),bi
 function mkFly(mat,sz){const g=new THREE.Group();for(const s of[-1,1]){const w=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz*.7),mat);w.position.x=s*sz*.5;w.userData.s=s;g.add(w)}return g}
 const flies=[];for(let k=0;k<14;k++){const g=mkFly(new THREE.MeshBasicMaterial({color:new THREE.Color().setHSL(.05+hash(k,1,1)*.8,.9,.6),side:THREE.DoubleSide}),1.2);g.visible=false;g.userData={k,type:'b'};WLD.add(g);flies.push(g)}
 for(let k=0;k<8;k++){const g=mkFly(birdM,2);g.visible=false;g.userData={k,type:'r'};WLD.add(g);flies.push(g)}
-function stepWorld(dt,t){const a=S.sk;clouds.visible=!!a.air7;if(clouds.visible)for(const g of clouds.children){g.position.x+=dt*1.2;if(g.position.x>N*.8)g.position.x=-N*.8}
+
+
+// 호수 물결 + 오로라
+const wTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#3a8fcf';g.fillRect(0,0,128,128);for(let i=0;i<60;i++){g.strokeStyle='rgba(255,255,255,'+(.08+Math.random()*.2)+')';g.lineWidth=1+Math.random()*1.5;const x=Math.random()*128,y=Math.random()*128;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+10,y-3,x+22,y);g.stroke()}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(N/12,N/12);t.colorSpace=THREE.SRGBColorSpace;return t})();
+const wMat=new THREE.MeshStandardMaterial({map:wTex,transparent:true,opacity:.42,roughness:.2,metalness:.1,depthWrite:false,emissive:0x2a6aa0,emissiveIntensity:.35,polygonOffset:true,polygonOffsetFactor:-2});
+const water=new THREE.Mesh(new THREE.PlaneGeometry(N,N),wMat);water.rotation.x=-Math.PI/2;water.position.y=lakeLevel+.52;water.renderOrder=2;sc.add(water);
+const auM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{t:{value:0}},
+ vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec2 v;uniform float t;void main(){float a=smoothstep(0.,.25,v.y)*(1.-smoothstep(.55,1.,v.y));float w=.55+.45*sin(v.x*14.+t*1.3)*sin(v.x*5.-t*.7);vec3 c=mix(vec3(.2,1.,.6),vec3(.6,.3,1.),v.y);gl_FragColor=vec4(c*a*w*.55,1.);}'});
+const aurora=new THREE.Group();for(let k=0;k<3;k++){const m=new THREE.Mesh(new THREE.PlaneGeometry(N*1.6,N*.35,48,1),auM);m.position.set((k-1)*N*.25,N*.5,-N*.9-k*N*.15);m.rotation.y=(k-1)*.18;aurora.add(m)}aurora.visible=false;sc.add(aurora);
+function stepWorld(dt,t){const a=S.sk;wTex.offset.set(t*.01,t*.006);wMat.opacity=.38+.06*Math.sin(t*1.3);aurora.visible=!!a.air14;if(aurora.visible){auM.uniforms.t.value=t;aurora.position.y=Math.sin(t*.3)*1.5}clouds.visible=!!a.air7;if(clouds.visible)for(const g of clouds.children){g.position.x+=dt*1.2;if(g.position.x>N*.8)g.position.x=-N*.8}
  rain.visible=!!a.air11;if(rain.visible){const sp=a.air12?36:20;for(let i=0;i<RN;i++){rp[i*3+1]-=sp*dt;if(rp[i*3+1]<0)rp[i*3+1]=N*.5}rg.attributes.position.needsUpdate=true;rg.setDrawRange(0,a.air12?RN:RN/2)}
  const nb=a.eco4?14:a.eco3?7:0,nr=a.eco9?8:a.eco8?4:0;let bi=0,ri=0;
  for(const g of flies){const k=g.userData.k;if(g.userData.type==='b'){g.visible=k<nb;if(!g.visible)continue;const r=N*.12+hash(k,2,2)*N*.2,w=.25+hash(k,3,3)*.3,ang=t*w+k;g.position.set(Math.cos(ang)*r,base+3+Math.sin(t*2+k)*1.5,Math.sin(ang*1.1)*r);g.rotation.y=-ang}
