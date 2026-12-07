@@ -26,5 +26,8 @@
 
 (스크린샷은 소프트웨어 렌더러 캡처라 실제 폰 화면과 다를 수 있습니다.)
 
+## 라이선스
+MIT License, Copyright (c) 2026 sigco3111 (LICENSE 파일). 이 라이선스는 이 저장소의 직접 작성한 코드(index.html, skills.js 등)에 적용됩니다. 번들된 서드파티 에셋과 라이브러리(three.js, Quaternius, Kenney, Innerscene 구름, Galmuri 폰트 등)는 각자의 라이선스를 따르며 출처와 조건은 CREDITS.md에 있습니다.
+
 ## 상태
 사용자 폰에서 확인 완료(모바일 화면 문제 없음). 미검증: 폰 FPS 수치, 시대 연출의 화면 흔들림 체감. 에셋 출처는 CREDITS.md.
