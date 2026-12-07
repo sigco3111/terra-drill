@@ -198,6 +198,7 @@ async function kit(n,size,axis){const mtl=await new Promise(res=>new MTLLoader()
  const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());o.scale.setScalar(size/(axis==='y'?sz.y:Math.max(sz.x,sz.z)));
  bb.setFromObject(o);const c=bb.getCenter(new THREE.Vector3());o.position.set(-c.x,-bb.min.y,-c.z);const g=new THREE.Group();g.add(o);return g}
 const [K_barrel,K_frame,K_dish,K_robot,K_ore,K_oreT]=await Promise.all([kit('barrelLarge',3.6),kit('metalStructure',5.2,'y'),kit('satelliteDish',2.4),kit('robot',2.2),kit('rocksOre',2.2),kit('rocksTallOre',2.2)]);
+const [K_ship,K_ship2,K_met]=await Promise.all([kit('spaceCraft2',2.6),kit('spaceCraft5',2.6),kit('meteorFullRound',1.4)]);
 scatter(K_ore,i=>true,Math.round(40*dens*.14),.9,1.5,null,17,.6);
 scatter(K_oreT,i=>true,Math.round(40*dens*.1),.9,1.4,null,18,.6);
 buildProps();
@@ -228,14 +229,14 @@ function makeUnit(i){const g=new THREE.Group();const spin=[];
  else if(i===1){const m=K_robot.clone();m.rotation.y=Math.PI/2;g.add(m)}
  else if(i===2){g.add(_bx(1.6,.5,1.1,0x333333,0,-.3,0));g.add(_bx(1.1,.7,.9,0xffcc33,-.1,.2,0));g.add(_bx(.2,1.2,.2,0xffcc33,.7,.6,0).rotateZ(-.7));g.add(_bx(.5,.35,.6,0x888888,1.3,1.0,0));g.add(_bx(.35,.3,.5,0xffee88,-.45,.65,0,.8))}
  else if(i===3){const b=K_barrel.clone();g.add(b);g.add(_cy(.12,.12,1.6,0xaaaaaa,.7,.4,0));const f=_cy(.18,.1,.5,0xff7a2a,.7,1.3,0,1.2);g.add(f)}
- else if(i===4){g.add(_bx(2.4,.45,.8,0xd9d9ee,0,0,0));g.add(_bx(.8,.35,.6,0x66ddff,1.2,.1,0,.9));g.add(_bx(.5,.9,.1,0x8899bb,-.9,.5,0));g.add(_bx(.9,.15,1.5,0x8899bb,-.4,0,0));g.add(_cy(.0,.3,.6,0x66ddff,-1.3,0,0,1.5).rotateZ(Math.PI/2))}
- else if(i===5){const d=K_dish.clone();d.position.y=.3;g.add(d);const t=new THREE.Mesh(new THREE.TorusGeometry(.9,.06,6,20),new THREE.MeshStandardMaterial({color:0xc08cff,emissive:0xc08cff,emissiveIntensity:1.2}));t.rotation.x=Math.PI/2;spin.push(t);g.add(t)}
+ else if(i===4){const s=K_ship.clone();g.add(s);g.add(_cy(.0,.25,.7,0x66ddff,0,-.5,0,1.5))}
+ else if(i===5){const d=K_dish.clone();d.position.y=.3;g.add(d);const mt=K_met.clone();mt.position.y=-1.1;spin.push(mt);g.add(mt);const t=new THREE.Mesh(new THREE.TorusGeometry(.9,.06,6,20),new THREE.MeshStandardMaterial({color:0xc08cff,emissive:0xc08cff,emissiveIntensity:1.2}));t.rotation.x=Math.PI/2;spin.push(t);g.add(t)}
  else if(i===6){g.add(_cy(.35,.35,2.4,0x44bb55,0,0,0,.5));g.add(_cy(.0,.35,.7,0xeeffee,0,-1.5,0,.8));g.add(_cy(.55,.55,.2,0x335533,0,.6,0));g.add(_cy(.45,.45,.2,0x335533,0,-.2,0))}
  else if(i===7){const s=new THREE.Mesh(new THREE.SphereGeometry(.9,14,10),new THREE.MeshStandardMaterial({color:0xff5cf0,emissive:0xff2ad0,emissiveIntensity:1.6,roughness:.3}));g.add(s);const t=new THREE.Mesh(new THREE.TorusGeometry(1.15,.07,6,24),new THREE.MeshStandardMaterial({color:0x555566,metalness:.6}));t.rotation.x=1.2;spin.push(t);g.add(t)}
- else if(i===8){for(const r of[1.1,.75]){const t=new THREE.Mesh(new THREE.TorusGeometry(r,.1,6,28),new THREE.MeshStandardMaterial({color:0x4ff0ff,emissive:0x4ff0ff,emissiveIntensity:1.4}));t.rotation.x=r>1?Math.PI/2:.4;spin.push(t);g.add(t)}g.add(_cy(.35,.5,1.0,0x3a4a66,0,0,0))}
+ else if(i===8){for(const r of[1.1,.75]){const t=new THREE.Mesh(new THREE.TorusGeometry(r,.1,6,28),new THREE.MeshStandardMaterial({color:0x4ff0ff,emissive:0x4ff0ff,emissiveIntensity:1.4}));t.rotation.x=r>1?Math.PI/2:.4;spin.push(t);g.add(t)}g.add(_cy(.35,.5,1.0,0x3a4a66,0,0,0));const sh=K_ship2.clone();sh.scale.multiplyScalar(.6);sh.position.y=1.4;g.add(sh)}
  else {const o=new THREE.Mesh(new THREE.OctahedronGeometry(.9),new THREE.MeshStandardMaterial({color:0xb08aff,emissive:0x8a5aff,emissiveIntensity:1.5}));spin.push(o);g.add(o);const t=new THREE.Mesh(new THREE.TorusGeometry(1.4,.05,6,28),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:.8}));t.rotation.x=Math.PI/2;g.add(t);g.add(_cy(.1,.1,2.6,0xb08aff,0,0,0,1))}
  g.userData.spin=spin;return g}
-function addDrone(k){const d=makeUnit(k);d.children.forEach(c=>c.scale.multiplyScalar(1.5));d.userData.k=k;d.userData.spin=d.userData.spin||[];sc.add(d);drones.push(d)}
+function addDrone(k){const d=makeUnit(k);d.scale.setScalar(2.1);d.userData.k=k;d.userData.spin=d.userData.spin||[];sc.add(d);drones.push(d)}
 function syncDrones(){for(let i=0;i<GENS.length;i++)if(S.g[i]>0&&!drones.some(d=>d.userData.k===i))addDrone(i)}
 
 // ---------- 입자 ----------
@@ -429,6 +430,15 @@ function stepWorld(dt,t){const a=S.sk;wTex.offset.set(t*.01,t*.006);wMat.opacity
   else{g.visible=k<nr;if(!g.visible)continue;const r=N*.25+hash(k,4,4)*N*.15,ang=-t*(.12+hash(k,5,5)*.1)+k*2;g.position.set(Math.cos(ang)*r,N*.22+Math.sin(t*.7+k)*3,Math.sin(ang)*r);g.rotation.y=-ang+Math.PI/2}
   const f=Math.sin(t*(g.userData.type==='b'?14:5)+k)*.9;g.children[0].rotation.z=f;g.children[1].rotation.z=-f}}
 
+const MV=[{f:1,sp:9,h:4.5,w:0},{f:0,sp:4.2,h:1.3,w:1.2},{f:0,sp:3,h:1.5,w:2},{f:0,sp:2,h:1.4,w:2.5},{f:1,sp:12,h:11,w:0},{f:1,sp:5,h:8,w:.6},{f:0,sp:1.6,h:1.9,w:3},{f:1,sp:3.2,h:4,w:.5},{f:1,sp:5.5,h:15,w:0},{f:1,sp:3,h:19,w:.3}];
+function pickWP(u){const R=N*.34;for(let t=0;t<12;t++){const a=Math.random()*6.283,r=10+Math.random()*(R-10);const x=dg.position.x+Math.cos(a)*r,z=dg.position.z+Math.sin(a)*r;const gx=Math.round(x+N/2-.5),gz=Math.round(z+N/2-.5);if(gx<2||gz<2||gx>N-3||gz>N-3)continue;if(!MV[u.k].f&&isLake(gx+gz*N))continue;u.tx=x;u.tz=z;return}u.tx=dg.position.x+12;u.tz=dg.position.z}
+function stepUnit(d,dt){const u=d.userData,k=u.k,m=MV[k];if(u.x==null){const a=k*.63;u.x=dg.position.x+Math.cos(a)*(10+k);u.z=dg.position.z+Math.sin(a)*(10+k);u.hd=a;u.wait=0;u.y=null;pickWP(u)}
+ let dig=0;if(u.wait>0){u.wait-=dt;dig=1;if(u.wait<=0)pickWP(u)}else{const dx=u.tx-u.x,dz=u.tz-u.z,dd=Math.hypot(dx,dz);if(dd<1.2){u.wait=m.w?m.w*(.7+Math.random()*.8):0;if(!m.w)pickWP(u)}else{const want=Math.atan2(dz,dx);let df=want-u.hd;df=Math.atan2(Math.sin(df),Math.cos(df));u.hd+=df*Math.min(1,dt*(m.f?2.2:3.5));const sp=m.sp*(m.f?1:Math.max(.25,1-Math.abs(df)*.6));const nx=u.x+Math.cos(u.hd)*sp*dt,nz=u.z+Math.sin(u.hd)*sp*dt;const gx=Math.round(nx+N/2-.5),gz=Math.round(nz+N/2-.5);if(!m.f&&(gx<1||gz<1||gx>N-2||gz>N-2||isLake(gx+gz*N))){pickWP(u)}else{u.x=nx;u.z=nz}}}
+ const gx=Math.max(0,Math.min(N-1,Math.round(u.x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(u.z+N/2-.5)));const ty=surfY(gx+gz*N)+m.h+(m.f?Math.sin(simT*1.8+k)*.5:0)-(dig&&k===6?Math.abs(Math.sin(simT*3))*1.2:0);u.y=u.y==null?ty:u.y+(ty-u.y)*Math.min(1,dt*(m.f?2:6));
+ d.position.set(u.x,u.y,u.z);let roll=0;if(m.f&&k!==7)roll=-Math.max(-.5,Math.min(.5,u.hd-(u.lh==null?u.hd:u.lh))*6);u.lh=u.hd;d.rotation.set(0,-u.hd+Math.PI/2*(k===1?0:1),roll);
+ if(k===0)d.rotation.x=.18;
+ if(dig&&(k===1||k===2||k===3)){d.rotation.z=Math.sin(simT*8+k)*.12;d.rotation.x=Math.sin(simT*5)*.08}
+ for(const s of u.spin)s.rotation.y+=dt*(k===0?30:k===3?1:2.5)}
 // 유닛 머리 위 +숫자 (드론마다 약 1.3초 간격으로 합산 표시, 풀 24개 재사용)
 const UPOOL=[];for(let i=0;i<24;i++){const d=document.createElement('div');d.className='upop';document.body.appendChild(d);UPOOL.push(d)}let upi=0;const PV3=new THREE.Vector3();
 function unitPop(d,k,dt){d.userData.tp=(d.userData.tp==null?k*.17:d.userData.tp)-dt;if(d.userData.tp>0||document.hidden)return;d.userData.tp=1.3;
@@ -441,8 +451,7 @@ let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps')
 let simT=0,autoT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;simT+=dt;
  drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
- for(const d of drones){const k=d.userData.k;const a=simT*(.75-.05*k)+k*.63;const rr=(8+k*.9)*DS/2;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
-  const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+(2.4+(k>=4?k*.12:0))*DS/2+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a;for(const s of d.userData.spin)s.rotation.y+=dt*(k===0?30:2);unitPop(d,k,dt)}
+ for(const d of drones){stepUnit(d,dt);unitPop(d,d.userData.k,dt)}
  {const pa=passive(),ac=AG.auto*baseClick();const rate=pa+ac;if(rate>0&&!document.hidden){const g=rate*dt;S.ore+=g;S.total+=g;autoT+=dt;if(autoT>.5){autoT=0;if(AG.auto>0||pa>0)burst(2,false);hud();syncShop()}}}
  stepParticles(dt);stepWorld(dt,simT);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  r.info.autoReset=false;r.info.reset();comp.render();
