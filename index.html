@@ -40,7 +40,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {VignetteShader} from 'three/addons/shaders/VignetteShader.js';
 
 const Q=new URLSearchParams(location.search);
-const N=+(Q.get('n')||96);                 // 정사각 섬 한 변 (칸)
+const N=+(Q.get('n')||192);                 // 정사각 섬 한 변 (칸)
 const coarse=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<700;
 const $=id=>document.getElementById(id);
 
@@ -66,13 +66,13 @@ sc.fog=new THREE.Fog(0xe9c7a0,N*1.1,N*2.6);
 const hemi=new THREE.HemisphereLight(0xfff0dd,0x6a4a3a,0.9);sc.add(hemi);
 const sun=new THREE.DirectionalLight(0xffc79a,2.4);sun.castShadow=true;
 const sm=coarse?1024:2048;sun.shadow.mapSize.set(sm,sm);
-const sh=sun.shadow.camera;const hs=N*0.62;sh.left=-hs;sh.right=hs;sh.top=hs;sh.bottom=-hs;sh.near=1;sh.far=N*3;sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.3;
+const sh=sun.shadow.camera;const hs=Math.min(N*0.62,95);sh.left=-hs;sh.right=hs;sh.top=hs;sh.bottom=-hs;sh.near=1;sh.far=N*3;sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.3;
 sun.position.set(-N*.5,N*.8,N*.35);sc.add(sun);sc.add(sun.target);
 
 // ---------- 후처리 (블룸 + 비네트) ----------
 const comp=new EffectComposer(r);comp.setPixelRatio(pr);comp.setSize(innerWidth,innerHeight);
 comp.addPass(new RenderPass(sc,cam));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),coarse?0.28:0.38,0.7,0.88);comp.addPass(bloom);
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth*.5,innerHeight*.5),coarse?0.28:0.38,0.7,0.88);comp.addPass(bloom);
 const vig=new ShaderPass(VignetteShader);vig.uniforms.offset.value=1.0;vig.uniforms.darkness.value=1.05;comp.addPass(vig);
 const outp=new OutputPass();r.toneMappingExposure=1.05;comp.addPass(outp);
 
@@ -86,8 +86,9 @@ let hmax=0;
 for(let x=0;x<N;x++)for(let z=0;z<N;z++){
  const cx=(x-N/2)/N*2,cz=(z-N/2)/N*2;const e=Math.max(Math.abs(cx),Math.abs(cz));
  let n=fbm(x,z);let h=Math.round(1.2+n*9-e*e*1.5);if(h<1)h=1;H[x+z*N]=h;if(h>hmax)hmax=h}
-const lakeLevel=2;const isLake=i=>H[i]<=lakeLevel;
+const lakeLevel=3;const isLake=i=>H[i]<=lakeLevel;
 const drillX=N>>1,drillZ=N>>1;
+const DS=2.0*Math.pow(N/96,0.6);
 // 드릴 주변 평탄화
 const base=Math.max(4,H[drillX+drillZ*N]);for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)H[(drillX+dx)+(drillZ+dz)*N]=base;
 
@@ -95,19 +96,32 @@ const base=Math.max(4,H[drillX+drillZ*N]);for(let dx=-3;dx<=3;dx++)for(let dz=-3
 const order=[];for(let i=0;i<N*N;i++){const x=i%N,z=(i/N)|0;order.push([i,Math.hypot(x-drillX,z-drillZ)+hash(x,z,9)*N*.12])}
 order.sort((a,b)=>a[1]-b[1]);const ord=order.map(o=>o[0]);const rank=new Int32Array(N*N);ord.forEach((i,k)=>rank[i]=k);
 
-const palRed=[0xc4563a,0xb84d34,0xcf6244,0xbb5a3c],palMoss=[0x6a8a45,0x5f7f40],palGreen=[0x6dbb4c,0x62b045,0x78c755],cDirt=0x7b4a32,cWater=0x3aa6d9,cIce=0xa9d3e6;
+const palRed=[0xc4563a,0xb84d34,0xcf6244,0xbb5a3c],palMoss=[0x6a8a45,0x5f7f40],palGreen=[0x6dbb4c,0x62b045,0x78c755],cDirt=0x7b4a32,cWater=0x3aa6d9,cIce=0x4f8fb0;
 const pick=(a,i)=>a[(i*2654435761>>>0)%a.length];
 const topCol=new THREE.Color(),tmp=new THREE.Color();
-const cap=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({roughness:.9}),N*N);
-const body=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({roughness:1}),N*N);
-cap.receiveShadow=true;cap.castShadow=true;body.receiveShadow=true;body.castShadow=true;
-const M=new THREE.Matrix4(),Sc=new THREE.Vector3(),Ps=new THREE.Vector3(),Qt=new THREE.Quaternion(),
-  bodyCol=new THREE.Color();
-for(let i=0;i<N*N;i++){const x=i%N,z=(i/N)|0;const h=H[i];const top=isLake(i)?lakeLevel:h;
- Ps.set(x-N/2+.5,top-.5,z-N/2+.5);Sc.set(1,1,1);M.compose(Ps,Qt,Sc);cap.setMatrixAt(i,M);
- Ps.set(x-N/2+.5,-3+(top+2)/2,z-N/2+.5);Sc.set(1,top+2,1);M.compose(Ps,Qt,Sc);body.setMatrixAt(i,M);
- bodyCol.setHex(0x4a2c22).offsetHSL(0,0,(hash(x,z,5)-.5)*.04);body.setColorAt(i,bodyCol)}
-sc.add(body);sc.add(cap);
+// 지형: 구역(청크)별 InstancedMesh로 나눠 화면 밖은 그리지 않음. 보이는 옆면이 없는 안쪽 몸통은 아예 만들지 않음.
+const CH=48,NC=Math.ceil(N/CH);
+const capMat=new THREE.MeshStandardMaterial({roughness:.9}),bodyMat=new THREE.MeshStandardMaterial({roughness:1});
+const BG=new THREE.BoxGeometry(1,1,1);
+const topOf=i=>isLake(i)?lakeLevel:H[i];
+const capOf=new Array(N*N);const capMeshes=[];
+const M=new THREE.Matrix4(),Sc=new THREE.Vector3(),Ps=new THREE.Vector3(),Qt=new THREE.Quaternion(),bodyCol=new THREE.Color();
+let bodyCount=0;
+for(let cz=0;cz<NC;cz++)for(let cx=0;cx<NC;cx++){
+ const cells=[];for(let z=cz*CH;z<Math.min(N,cz*CH+CH);z++)for(let x=cx*CH;x<Math.min(N,cx*CH+CH);x++)cells.push(x+z*N);
+ const cap=new THREE.InstancedMesh(BG,capMat,cells.length);cap.receiveShadow=true;cap.castShadow=true;
+ const need=[];for(const i of cells){const x=i%N,z=(i/N)|0,t=topOf(i);let vis=x==0||z==0||x==N-1||z==N-1;
+  if(!vis){for(const j of [i-1,i+1,i-N,i+N])if(topOf(j)<t){vis=true;break}}if(vis)need.push(i)}
+ const body=new THREE.InstancedMesh(BG,bodyMat,need.length);body.receiveShadow=true;body.castShadow=true;bodyCount+=need.length;
+ cells.forEach((i,k)=>{const x=i%N,z=(i/N)|0,top=topOf(i);Ps.set(x-N/2+.5,top-.5,z-N/2+.5);Sc.set(1,1,1);M.compose(Ps,Qt,Sc);cap.setMatrixAt(k,M);capOf[i]={cap,k}});
+ need.forEach((i,k)=>{const x=i%N,z=(i/N)|0,top=topOf(i);Ps.set(x-N/2+.5,-3+(top+2)/2,z-N/2+.5);Sc.set(1,top+2,1);M.compose(Ps,Qt,Sc);body.setMatrixAt(k,M);
+  bodyCol.setHex(0x4a2c22).offsetHSL(0,0,(hash(x,z,5)-.5)*.04);body.setColorAt(k,bodyCol)});
+ cap.computeBoundingSphere();body.computeBoundingSphere();
+ sc.add(cap);sc.add(body);capMeshes.push(cap);
+}
+const dirtyCaps=new Set();
+function capSet(i,c){const o=capOf[i];o.cap.setColorAt(o.k,c);dirtyCaps.add(o.cap)}
+function capFlush(){for(const c of dirtyCaps)c.instanceColor.needsUpdate=true;dirtyCaps.clear()}
 const green=new Float32Array(N*N);  // 0=붉음 1=녹색 (칸별 전환)
 const target=new Float32Array(N*N);
 function colorOf(i,g){const x=i%N,z=(i/N)|0;
@@ -116,8 +130,8 @@ function colorOf(i,g){const x=i%N,z=(i/N)|0;
  if(g>0){tmp.setHex(g<.55?pick(palMoss,i):pick(palGreen,i));topCol.lerp(tmp,Math.min(1,g*1.6))}
  const j=(hash(x,z,4)-.5)*.05;topCol.offsetHSL(0,0,j);
  if(H[i]>=7){tmp.setHex(0xe8d8c8);topCol.lerp(tmp,.12)}return topCol}
-for(let i=0;i<N*N;i++)cap.setColorAt(i,colorOf(i,0));
-cap.instanceColor.needsUpdate=true;body.instanceColor.needsUpdate=true;
+for(let i=0;i<N*N;i++)capSet(i,colorOf(i,0));
+capFlush();
 
 // ---------- 모델 (Cube World, CC0) ----------
 const tex=new THREE.TextureLoader().load('assets/cubeworld/Atlas.png');tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.NearestFilter;
@@ -126,19 +140,19 @@ const emat=new THREE.MeshStandardMaterial({map:tex,roughness:.5,emissive:0x55c8f
 const ldr=new OBJLoader();
 const load=(n,m)=>new Promise(res=>ldr.load('assets/cubeworld/'+n+'.obj',o=>{o.traverse(k=>{if(k.isMesh){k.material=m||mat;k.castShadow=true;k.receiveShadow=true}});res(o)}));
 const [T1,T2,T3,DT,CR,FL]=await Promise.all(['Tree_1','Tree_2','Tree_3','DeadTree_1','Crystal_Big','Flowers_1'].map(n=>load(n,n==='Crystal_Big'?emat:null)));
-const props=[];
+const props=[];FL.userData.noShadow=true;
 const used=new Set();
 function surfY(i){return isLake(i)?lakeLevel:H[i]}
 function scatter(src,cond,count,s0,s1,need,seed,kill){let k=0,t=0;
  while(k<count&&t<count*40){t++;const x=2+Math.floor(hash(t,seed,1)*(N-4)),z=2+Math.floor(hash(t,seed,2)*(N-4));const i=x+z*N;
-  if(used.has(i)||isLake(i)||!cond(i)||Math.hypot(x-drillX,z-drillZ)<8)continue;used.add(i);k++;
+  if(used.has(i)||isLake(i)||!cond(i)||Math.hypot(x-drillX,z-drillZ)<8*DS/2)continue;used.add(i);k++;
   const s=s0+hash(x,z,3)*(s1-s0);
   props.push({src,i,need,s,t:need==null?1:0,kill,vis:need==null,cur:need==null?s:0,px:x-N/2+.5,py:surfY(i),pz:z-N/2+.5,ry:hash(x,z,6)*6.28})}}
 // 같은 모델은 InstancedMesh로 묶어서 그린다 (섬이 커져도 호출 수가 거의 늘지 않음)
 const PM=new THREE.Matrix4(),PQ=new THREE.Quaternion(),PE=new THREE.Euler(),PV=new THREE.Vector3(),PS=new THREE.Vector3(),UY=new THREE.Vector3(0,1,0);
-const groups=new Map();
-function buildProps(){for(const p of props){if(!groups.has(p.src))groups.set(p.src,{src:p.src,list:[]});const g=groups.get(p.src);p.gi=g.list.length;g.list.push(p);p.grp=g}
- for(const g of groups.values()){g.meshes=[];g.src.updateWorldMatrix(true,true);g.src.traverse(m=>{if(!m.isMesh)return;const im=new THREE.InstancedMesh(m.geometry,m.material,g.list.length);im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;im.userData.cm=m.matrixWorld.clone();g.meshes.push(im);sc.add(im)})}
+const groups=new Map();const PCH=48;
+function buildProps(){for(const p of props){const cx0=Math.floor((p.px+N/2)/PCH),cz0=Math.floor((p.pz+N/2)/PCH);const key=p.src.uuid+':'+cx0+','+cz0;if(!groups.has(key))groups.set(key,{src:p.src,list:[],cx:(cx0+.5)*PCH-N/2,cz:(cz0+.5)*PCH-N/2});const g=groups.get(key);p.gi=g.list.length;g.list.push(p);p.grp=g}
+ for(const g of groups.values()){g.meshes=[];g.src.updateWorldMatrix(true,true);g.src.traverse(m=>{if(!m.isMesh)return;const im=new THREE.InstancedMesh(m.geometry,m.material,g.list.length);im.castShadow=!g.src.userData.noShadow;im.receiveShadow=true;im.userData.cm=m.matrixWorld.clone();im.boundingSphere=new THREE.Sphere(new THREE.Vector3(g.cx,6,g.cz),PCH*.75+12);g.meshes.push(im);sc.add(im)})}
  for(const p of props)setProp(p)}
 function setProp(p){const sca=p.vis?Math.max(.0001,p.cur):.0001;PQ.setFromAxisAngle(UY,p.ry);PV.set(p.px,p.py,p.pz);PS.setScalar(sca);PM.compose(PV,PQ,PS);
  for(const im of p.grp.meshes){const m2=PM.clone().multiply(im.userData.cm);im.setMatrixAt(p.gi,m2);im.instanceMatrix.needsUpdate=true}}
@@ -162,7 +176,7 @@ scatter(K_ore,i=>true,Math.round(40*dens*.14),.9,1.5,null,17,.6);
 scatter(K_oreT,i=>true,Math.round(40*dens*.1),.9,1.4,null,18,.6);
 buildProps();
 const dg=new THREE.Group();
-const frame=K_frame.clone();frame.scale.multiplyScalar(1.0);dg.add(frame);
+const frame=K_frame.clone();frame.rotation.y=Math.PI/4;frame.scale.multiplyScalar(.8);dg.add(frame);
 const cap2=K_barrel.clone();cap2.position.y=5.0;dg.add(cap2);
 const dish=K_dish.clone();dish.position.set(2.9,0,-1.6);dish.rotation.y=-.8;dg.add(dish);
 const bit=new THREE.Group();
@@ -174,7 +188,7 @@ const bit=new THREE.Group();
 bit.position.y=1.0;dg.add(bit);
 const glow=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),new THREE.MeshStandardMaterial({color:0xffd36b,emissive:0xffaa33,emissiveIntensity:2}));glow.position.y=6.7;dg.add(glow);
 const lamp=new THREE.PointLight(0xffd9a0,30,14);lamp.position.set(0,7,0);dg.add(lamp);
-dg.position.set(drillX-N/2+.5,base,drillZ-N/2+.5);dg.scale.setScalar(2.0);sc.add(dg);
+dg.position.set(drillX-N/2+.5,base,drillZ-N/2+.5);dg.scale.setScalar(DS);sc.add(dg);
 // 투명 클릭 판정
 const hit=new THREE.Mesh(new THREE.BoxGeometry(7,9,7),new THREE.MeshBasicMaterial({visible:false}));hit.position.set(0,4,0);dg.add(hit);
 
@@ -192,9 +206,9 @@ for(let i=0;i<PN;i++)pp[i*3+1]=-999;
 function stepParticles(dt){for(let i=0;i<PN;i++){if(pl[i]<=0){pp[i*3+1]=-999;continue}pl[i]-=dt*1.4;pv[i*3+1]-=18*dt;pp[i*3]+=pv[i*3]*dt;pp[i*3+1]+=pv[i*3+1]*dt;pp[i*3+2]+=pv[i*3+2]*dt}pg.attributes.position.needsUpdate=true}
 
 // ---------- 카메라 (드래그로 회전) ----------
-let yaw=Math.PI/4,pitch=.62,dist=N*1.28;
-function setCam(){const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.fov=h>w?44:32;cam.updateProjectionMatrix();
- const d=dist*(h>w?1.15:1);cam.position.set(Math.sin(yaw)*Math.cos(pitch)*d,Math.sin(pitch)*d,Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(0,base*.6,0)}
+let yaw=Math.PI/4,pitch=.62,dist=+(Q.get("dist")||Math.min(N*1.28,150));const distMax=N*1.5,distMin=40;
+function setCam(){const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.fov=h>w?50:32;cam.updateProjectionMatrix();
+ const d=dist*(h>w?.85:1);cam.position.set(Math.sin(yaw)*Math.cos(pitch)*d,Math.sin(pitch)*d,Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(0,base*.6,0)}
 setCam();
 
 // ---------- 게임 규칙 (클릭 소득만, 방치 소득 없음) ----------
@@ -213,7 +227,7 @@ function clickValue(){const now=performance.now();combo=(now-lastTap<420)?Math.m
 // 녹화율: 누적 채굴량 기준 (포화형)
 const K=Math.pow(N/26,2)*2500;
 const frac=()=>1-Math.exp(-S.total/K);
-let greenN=0;
+let greenN=0;const activeN=[];
 function syncShop(){const el=$('shop');el.innerHTML='';for(const k in UP){const u=UP[k],l=S.lv[k],mx=u.max!=null&&l>=u.max;const c=cost(k);
  const d=document.createElement('div');d.className='up'+(mx?' off':S.ore>=c?' can':' off');d.dataset.k=k;
  d.title=mx?'최대':u.d(l);d.innerHTML='<b>'+u.n+' Lv.'+l+'</b> <span>'+(mx?'최대':fmt(c))+'</span>';
@@ -226,10 +240,10 @@ function skyFor(f){const a=new THREE.Color(0xd9a37a).lerp(new THREE.Color(0x7fc0
  sun.color.setHex(0xffc79a).lerp(new THREE.Color(0xfff2dc),Math.min(1,f*1.3));hemi.groundColor.setHex(0x6a4a3a).lerp(new THREE.Color(0x58704a),f)}
 let skyF=-1;
 function applyGreen(dt){const f=frac();const want=Math.floor(f*N*N);let changed=false;
- while(greenN<want&&greenN<N*N){target[ord[greenN]]=1;greenN++}
+ while(greenN<want&&greenN<N*N){const i=ord[greenN];target[i]=1;activeN.push(i);greenN++}
  // 한 프레임에 전환되는 칸 수 제한 (부드럽게 번지도록)
- for(let k=Math.max(0,greenN-Math.ceil(N*N*.12));k<greenN;k++){const i=ord[k];if(green[i]<target[i]){green[i]=Math.min(1,green[i]+dt*.9);cap.setColorAt(i,colorOf(i,green[i]));changed=true}}
- if(changed)cap.instanceColor.needsUpdate=true;
+ for(let k=activeN.length-1;k>=0;k--){const i=activeN[k];green[i]=Math.min(1,green[i]+dt*.9);capSet(i,colorOf(i,green[i]));changed=true;if(green[i]>=1){activeN[k]=activeN[activeN.length-1];activeN.pop()}}
+ if(changed)capFlush();
  for(const p of props){let ch=false;
   if(p.kill!=null&&p.vis&&green[p.i]>=p.kill){p.vis=false;ch=true}
   if(p.need!=null&&!p.vis&&green[p.i]>=p.need&&f>0&&p.t<1&&!p.done){p.vis=true;p.t=0;p.cur=0;p.done=1;ch=true}
@@ -237,7 +251,7 @@ function applyGreen(dt){const f=frac();const want=Math.floor(f*N*N);let changed=
   if(ch)setProp(p)}
  if(Math.abs(f-skyF)>.01){skyF=f;skyFor(f)}}
 // 저장된 진행도를 바로 반영
-{const w=Math.floor(frac()*N*N);for(let k=0;k<w;k++){const i=ord[k];green[i]=1;target[i]=1;cap.setColorAt(i,colorOf(i,1))}greenN=w;cap.instanceColor.needsUpdate=true;
+{const w=Math.floor(frac()*N*N);for(let k=0;k<w;k++){const i=ord[k];green[i]=1;target[i]=1;capSet(i,colorOf(i,1))}greenN=w;capFlush();
  for(const p of props){if(p.need!=null&&green[p.i]>=p.need){p.vis=true;p.t=1;p.cur=p.s;p.done=1}if(p.kill!=null&&green[p.i]>=p.kill)p.vis=false;setProp(p)}
  skyFor(frac());skyF=frac()}
 for(let k=0;k<S.lv.drone;k++)addDrone(k);hud();syncShop();
@@ -245,9 +259,12 @@ for(let k=0;k<S.lv.drone;k++)addDrone(k);hud();syncShop();
 // ---------- 입력 ----------
 const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let down=null,dragged=false,drillKick=0;
 const cv=$('c');
-cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,yaw,pitch};dragged=false;cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.abs(dx)+Math.abs(dy)>8)dragged=true;if(dragged){yaw=down.yaw-dx*.006;pitch=Math.max(.35,Math.min(1.1,down.pitch+dy*.004));setCam()}});
-cv.addEventListener('pointerup',e=>{if(down&&!dragged)tap(e.clientX,e.clientY);down=null});
+const ptrs=new Map();let pinch0=0,dist0=0;
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(distMin,Math.min(distMax,dist*(1+e.deltaY*.001)));setCam()},{passive:false});
+cv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=dist;down=null;dragged=true;return}down={x:e.clientX,y:e.clientY,yaw,pitch};dragged=false;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(ptrs.size===2&&pinch0){const[a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);dist=Math.max(distMin,Math.min(distMax,dist0*pinch0/Math.max(20,d)));setCam();return}if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.abs(dx)+Math.abs(dy)>8)dragged=true;if(dragged){yaw=down.yaw-dx*.006;pitch=Math.max(.35,Math.min(1.1,down.pitch+dy*.004));setCam()}});
+cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=0;if(down&&!dragged)tap(e.clientX,e.clientY);down=null});
+cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch0=0;down=null});
 function tap(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,cam);
  if(ray.intersectObject(hit,false).length===0)return;
  const{v,crit}=clickValue();S.ore+=v;S.total+=v;drillKick=1;burst(crit?18:7,crit);
@@ -261,17 +278,17 @@ document.addEventListener('visibilitychange',save);
 let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps');if(Q.get('fps'))fpsEl.style.display='block';
 let simT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;simT+=dt;
- drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(2,2*(1-drillKick*.03),2);
- for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,S.lv.drone));const rr=9+(k%2)*2.5;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
-  const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
+ drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
+ for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,S.lv.drone));const rr=(9+(k%2)*2.5)*DS/2;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
+  const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3*DS/2+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
  stepParticles(dt);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  r.info.autoReset=false;r.info.reset();comp.render();
- frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+(r.info.render.triangles/1000|0)+'k tri · '+r.info.render.calls+' calls/frame · props '+props.length+' · 상자 '+N*N*2;window.__fps=f}}
+ frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+(r.info.render.triangles/1000|0)+'k tri · '+r.info.render.calls+' calls/frame · props '+props.length+' · 상자 '+(N*N+bodyCount);window.__fps=f}}
 requestAnimationFrame(loop);window.__ready=true;const drillScreen=()=>{const v=new THREE.Vector3();hit.getWorldPosition(v);v.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
-window.__td={props:props.length,inst:N*N*2,S,tap:()=>tap(...drillScreen()),N,frac,buy};
+window.__td={props:props.length,inst:N*N+bodyCount,S,tap:()=>tap(...drillScreen()),N,frac,buy};
 if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*.5);return S.ore===n})();out.missIgnored=miss;
  const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
  S.ore=1e6;const before={...S.lv};for(const k of ['pow','crit','drone','combo'])buy(k);out.bought=Object.keys(S.lv).every(k=>S.lv[k]===before[k]+1);out.drones=drones.length;out.shopRows=document.querySelectorAll('.up').length;
  S.ore=0;buy('drone');out.noMoneyBlocked=S.lv.drone===1;
- out.err=window.__err||null;const e=document.createElement('pre');e.id='testout';e.textContent=JSON.stringify(out);document.body.appendChild(e)}
+ out.bit=(()=>{const b=new THREE.Box3().setFromObject(bit);return [bit.children.length,b.min.y.toFixed(1),b.max.y.toFixed(1),bit.visible]})();out.err=window.__err||null;const e=document.createElement('pre');e.id='testout';e.textContent=JSON.stringify(out);document.body.appendChild(e)}
 </script></body></html>
