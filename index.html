@@ -32,7 +32,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:G,san
 <canvas id="c"></canvas>
 <div class="top"><span id="st">1단계 · 붉은 황무지</span><span>광물 <b id="ore">0</b></span></div>
 <div class="bar"><span>지표 녹화 <b id="pct">0%</b></span><div class="meter"><i id="mt"></i></div><span id="sub"></span></div>
-<div id="shop"></div><div id="tree"><canvas id="tcv"></canvas><div id="ttitle"></div><button id="tclose">닫기</button><div id="tinfo">노드를 눌러 보세요</div></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
+<div id="shop"></div><div id="tree"><canvas id="tcv"></canvas><div id="ttitle"></div><button id="tclose">닫기</button><button id="tsnd" style="position:absolute;right:10px;top:54px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:6px 12px;font-size:13px">소리 켬</button><button id="trst" style="position:absolute;right:10px;top:90px;border:1px solid #7a4a3a;background:#14100d;color:#d9a08a;padding:6px 12px;font-size:13px">처음부터</button><div id="tinfo">노드를 눌러 보세요</div></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 <script>window.addEventListener('error',e=>{window.__err=String(e.message)})</script>
 <script type="module">
@@ -234,7 +234,7 @@ const frac=()=>Math.min(1,Math.log10(1+S.total/50)/TOT)*(.3+.7*Math.min(1,AG.ws*
 let greenN=0;const activeN=[];
 const owned=id=>!!S.sk[id];
 const avail=s=>!owned(s.id)&&s.req.every(owned);
-function buySkill(id){const s=BYID[id];if(!s||!avail(s)||S.ore<s.cost)return false;S.ore-=s.cost;S.sk[id]=1;recompute();while(drones.length<AG.drone)addDrone(drones.length);hud();syncShop();drawTree();save();return true}
+function buySkill(id){const s=BYID[id];if(!s||!avail(s)||S.ore<s.cost)return false;S.ore-=s.cost;S.sk[id]=1;beep(660,.12,'sine',.07);setTimeout(()=>beep(990,.18,'sine',.06),90);recompute();while(drones.length<AG.drone)addDrone(drones.length);hud();syncShop();drawTree();save();return true}
 function nextSkill(){let b=null;for(const s of SK)if(avail(s)&&(!b||s.cost<b.cost))b=s;return b}
 function syncShop(){const el=$('shop');el.innerHTML='';const s=nextSkill();const n=Object.keys(S.sk).length;
  const d=document.createElement('div');d.className='up'+(s&&S.ore>=s.cost?' can':' off');
@@ -266,6 +266,14 @@ function applyGreen(dt){const f=frac();const want=Math.floor(f*N*N);let changed=
  skyFor(frac());skyF=frac()}
 for(let k=0;k<AG.drone;k++)addDrone(k);hud();syncShop();
 
+
+
+// ---------- 소리 (WebAudio, 외부 파일 없음) ----------
+let AC=null,snd=localStorage.getItem('terradrill.snd')!=='0';
+function beep(f,d,type,vol,sl){if(!snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,AC.currentTime);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*sl),AC.currentTime+d);g.gain.setValueAtTime(vol||.05,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+$('tsnd').textContent=snd?'소리 켬':'소리 끔';
+$('tsnd').addEventListener('click',()=>{snd=!snd;localStorage.setItem('terradrill.snd',snd?'1':'0');$('tsnd').textContent=snd?'소리 켬':'소리 끔';beep(660,.1,'sine',.06)});
+let rstArm=0;$('trst').addEventListener('click',()=>{const n=Date.now();if(n-rstArm<4000){localStorage.removeItem(KEY);localStorage.removeItem('terradrill.v1');location.href=location.pathname}else{rstArm=n;$('trst').textContent='한 번 더 누르면 삭제'}});
 
 // ---------- 스킬 트리 UI (별자리 지도) ----------
 const NP={};{BR.forEach((b,bi)=>{const a=bi*Math.PI/3-Math.PI/2;for(let k=1;k<=24;k++){const r=70+k*36,sw=Math.sin(k*.9+bi)*16;const ca=Math.cos(a),sa=Math.sin(a);NP[b.id+k]=[ca*r-sa*sw,sa*r+ca*sw]}})}
@@ -307,7 +315,7 @@ cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinc
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch0=0;down=null});
 function tap(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(mv,cam);
  if(ray.intersectObject(hit,false).length===0)return;
- const{v,crit}=clickValue();S.ore+=v;S.total+=v;drillKick=1;burst(crit?18:7,crit);
+ const{v,crit}=clickValue();beep(crit?520:180+Math.random()*40,crit?.18:.07,crit?'triangle':'square',crit?.07:.04,.5);S.ore+=v;S.total+=v;drillKick=1;burst(crit?18:7,crit);
  const el=document.createElement('div');el.className='pop'+(crit?' crit':'');el.textContent='+'+fmt(v);el.style.left=(x-18+(Math.random()-.5)*40)+'px';el.style.top=(y-40)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),800);
  $('hint').style.opacity=0;hud();if(!tap.t){tap.t=setTimeout(()=>{tap.t=0;syncShop();save()},250)}}
 
