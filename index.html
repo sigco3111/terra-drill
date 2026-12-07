@@ -20,12 +20,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:G,san
 @keyframes pp{to{transform:translateY(-60px);opacity:0}}
 #fps{position:fixed;left:8px;top:48px;font-size:11px;color:#9f9;z-index:5;display:none}
 #hint{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);font-size:15px;color:#ffe9a8;text-shadow:0 1px 0 #000;z-index:3;pointer-events:none;transition:opacity 1s}
+#tree{position:fixed;inset:0;z-index:8;background:#0b0a12ee;display:none}
+#tree canvas{width:100%;height:100%;touch-action:none;display:block}
+#tclose{position:absolute;right:10px;top:10px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:8px 14px;font-size:14px}
+#tinfo{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;background:#14100df0;border-top:1px solid #b8923f;color:#e8e2d0;font-size:13px;line-height:1.5;min-height:92px}
+#tinfo b{color:#e8c46a;font-size:15px}#tbuy{float:right;border:1px solid #ffe9a8;background:#3a2c14;color:#ffe9a8;padding:8px 16px;font-size:14px}#tbuy:disabled{opacity:.4}
+#ttitle{position:absolute;left:12px;top:12px;color:#e8c46a;font-size:14px}
+.up small{color:#c9c2ae}
 @media(max-width:560px){#shop{width:160px;right:6px;bottom:42px}.up{padding:5px 7px;font-size:11px}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="top"><span id="st">1단계 · 붉은 황무지</span><span>광물 <b id="ore">0</b></span></div>
 <div class="bar"><span>지표 녹화 <b id="pct">0%</b></span><div class="meter"><i id="mt"></i></div><span id="sub"></span></div>
-<div id="shop"></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
+<div id="shop"></div><div id="tree"><canvas id="tcv"></canvas><div id="ttitle"></div><button id="tclose">닫기</button><div id="tinfo">노드를 눌러 보세요</div></div><div id="hint">드릴을 눌러 광물을 모으세요</div><div id="fps"></div>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 <script>window.addEventListener('error',e=>{window.__err=String(e.message)})</script>
 <script type="module">
@@ -37,6 +44,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {SK,BYID,BR,WORLD} from './skills.js';
 import {VignetteShader} from 'three/addons/shaders/VignetteShader.js';
 
 const Q=new URLSearchParams(location.search);
@@ -45,10 +53,10 @@ const coarse=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHe
 const $=id=>document.getElementById(id);
 
 // ---------- 저장 ----------
-const KEY='terradrill.v1';
-let S={ore:0,total:0,lv:{pow:0,crit:0,drone:0,combo:0}};
-try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.lv)S=j}catch(e){}
-if(Q.get('reset'))S={ore:0,total:0,lv:{pow:0,crit:0,drone:0,combo:0}};
+const KEY='terradrill.v2';
+let S={ore:0,total:0,sk:{}};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.sk)S=j;else{const o=JSON.parse(localStorage.getItem('terradrill.v1')||'null');if(o&&o.total)S={ore:0,total:o.total,sk:{}}}}catch(e){}
+if(Q.get('reset'))S={ore:0,total:0,sk:{}};
 if(Q.get('total'))S.total=+Q.get('total');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -212,27 +220,27 @@ function setCam(){const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.fov=h>w?50
 setCam();
 
 // ---------- 게임 규칙 (클릭 소득만, 방치 소득 없음) ----------
-const UP={
- pow:{n:'드릴 출력',base:12,g:1.55,d:l=>'클릭당 +'+(1+l)+' → +'+(2+l)},
- crit:{n:'광맥 탐지',base:40,g:1.7,d:l=>'치명 채굴 '+Math.min(60,5+l*5)+'% → '+Math.min(60,10+l*5)+'% (5배)'},
- drone:{n:'보조 드론',base:120,g:1.9,max:8,d:l=>'드론 '+l+'기 → '+(l+1)+'기 (클릭마다 +15%)'},
- combo:{n:'연속 채굴',base:90,g:1.8,max:10,d:l=>'빠른 연타 보너스 최대 +'+(l*10)+'% → +'+((l+1)*10)+'%'}};
-const cost=k=>Math.ceil(UP[k].base*Math.pow(UP[k].g,S.lv[k]));
 const fmt=n=>n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':Math.floor(n)+'';
+const AG={pow:0,mul:0,crit:.05,combo:0,drone:0,rare:0,ws:0};
+function recompute(){let p=0,m=0,c=.05,k=0,d=0,r=0,w=0;for(const s of SK){if(!S.sk[s.id])continue;const e=s.eff;p+=e.pow||0;m+=e.mul||0;c+=e.crit||0;k+=e.combo||0;d+=e.drone||0;r+=e.rare||0;if(s.br==='air'||s.br==='water'||s.br==='soil'||s.br==='eco')w++}
+ AG.pow=p;AG.mul=m;AG.crit=Math.min(.75,c);AG.combo=k;AG.drone=d;AG.rare=r;AG.ws=w/96}
+recompute();
 let combo=0,lastTap=0;
-const power=()=>1+S.lv.pow;
-const critP=()=>Math.min(.6,.05+S.lv.crit*.05);
 function clickValue(){const now=performance.now();combo=(now-lastTap<420)?Math.min(combo+1,30):0;lastTap=now;
- const comboB=1+Math.min(combo/30,1)*S.lv.combo*.1;let v=power()*(1+S.lv.drone*.15)*comboB;let crit=Math.random()<critP();if(crit)v*=5;return{v:Math.max(1,Math.round(v)),crit}}
-// 녹화율: 누적 채굴량 기준 (포화형)
-const K=Math.pow(N/26,2)*2500;
-const frac=()=>1-Math.exp(-S.total/K);
+ const comboB=1+Math.min(combo/30,1)*AG.combo;let v=(1+AG.pow)*(1+AG.mul)*(1+AG.drone*.15)*comboB;let crit=Math.random()<AG.crit;if(crit)v*=5;let rare=Math.random()<AG.rare;if(rare)v*=10;return{v:Math.max(1,Math.round(v)),crit:crit||rare}}
+// 녹화율: 누적 채굴량(로그형) x 세계 스킬 비율
+const TOT=Math.log10(1+3e7/50);
+const frac=()=>Math.min(1,Math.log10(1+S.total/50)/TOT)*(.3+.7*Math.min(1,AG.ws*1.15));
 let greenN=0;const activeN=[];
-function syncShop(){const el=$('shop');el.innerHTML='';for(const k in UP){const u=UP[k],l=S.lv[k],mx=u.max!=null&&l>=u.max;const c=cost(k);
- const d=document.createElement('div');d.className='up'+(mx?' off':S.ore>=c?' can':' off');d.dataset.k=k;
- d.title=mx?'최대':u.d(l);d.innerHTML='<b>'+u.n+' Lv.'+l+'</b> <span>'+(mx?'최대':fmt(c))+'</span>';
- d.addEventListener('pointerdown',e=>{e.stopPropagation();buy(k)});el.appendChild(d)}}
-function buy(k){const u=UP[k];if(u.max!=null&&S.lv[k]>=u.max)return;const c=cost(k);if(S.ore<c)return;S.ore-=c;S.lv[k]++;if(k==='drone')addDrone(S.lv.drone-1);hud();syncShop();save()}
+const owned=id=>!!S.sk[id];
+const avail=s=>!owned(s.id)&&s.req.every(owned);
+function buySkill(id){const s=BYID[id];if(!s||!avail(s)||S.ore<s.cost)return false;S.ore-=s.cost;S.sk[id]=1;recompute();while(drones.length<AG.drone)addDrone(drones.length);hud();syncShop();drawTree();save();return true}
+function nextSkill(){let b=null;for(const s of SK)if(avail(s)&&(!b||s.cost<b.cost))b=s;return b}
+function syncShop(){const el=$('shop');el.innerHTML='';const s=nextSkill();const n=Object.keys(S.sk).length;
+ const d=document.createElement('div');d.className='up'+(s&&S.ore>=s.cost?' can':' off');
+ d.innerHTML=s?'<b>다음 스킬 · '+s.name+'</b> <span>'+fmt(s.cost)+'</span><br><small>'+s.txt+'</small>':'<b>모든 스킬 완료</b>';
+ d.addEventListener('pointerdown',e=>{e.stopPropagation();if(s)buySkill(s.id)});el.appendChild(d);
+ const t=document.createElement('div');t.className='up can';t.innerHTML='<b>스킬 트리 '+n+'/'+SK.length+'</b>';t.addEventListener('pointerdown',e=>{e.stopPropagation();openTree()});el.appendChild(t)}
 function stageOf(f){return f<.33?['1단계 · 붉은 황무지','드릴을 눌러 광물을 모으세요']:f<.66?['2단계 · 이끼와 호수','땅이 푸르게 변하고 있어요']:f<.999?['3단계 · 숲','숲이 번지는 중']:['4단계 · 푸른 행성','완성. 계속 채굴해도 좋아요']}
 function hud(){const f=frac();const s=stageOf(f);$('st').textContent=s[0];$('sub').textContent=s[1];$('ore').textContent=fmt(S.ore);$('pct').textContent=(f*100).toFixed(f<.1?1:0)+'%';$('mt').style.width=f*100+'%'}
 function skyFor(f){const a=new THREE.Color(0xd9a37a).lerp(new THREE.Color(0x7fc0ee),Math.min(1,f*1.15)),b=new THREE.Color(0xf0c9a0).lerp(new THREE.Color(0xdff1fb),Math.min(1,f*1.15));
@@ -254,7 +262,37 @@ function applyGreen(dt){const f=frac();const want=Math.floor(f*N*N);let changed=
 {const w=Math.floor(frac()*N*N);for(let k=0;k<w;k++){const i=ord[k];green[i]=1;target[i]=1;capSet(i,colorOf(i,1))}greenN=w;capFlush();
  for(const p of props){if(p.need!=null&&green[p.i]>=p.need){p.vis=true;p.t=1;p.cur=p.s;p.done=1}if(p.kill!=null&&green[p.i]>=p.kill)p.vis=false;setProp(p)}
  skyFor(frac());skyF=frac()}
-for(let k=0;k<S.lv.drone;k++)addDrone(k);hud();syncShop();
+for(let k=0;k<AG.drone;k++)addDrone(k);hud();syncShop();
+
+
+// ---------- 스킬 트리 UI (별자리 지도) ----------
+const NP={};{BR.forEach((b,bi)=>{const a=bi*Math.PI/3-Math.PI/2;for(let k=1;k<=24;k++){const r=70+k*36,sw=Math.sin(k*.9+bi)*16;const ca=Math.cos(a),sa=Math.sin(a);NP[b.id+k]=[ca*r-sa*sw,sa*r+ca*sw]}})}
+const tc=$('tcv'),tx=tc.getContext('2d');let tv={x:0,y:0,z:.55},tsel=null,tdrag=null,tp=new Map(),tpinch=0,tz0=1;
+function openTree(){$('tree').style.display='block';resizeTree();drawTree()}
+function resizeTree(){const d=Math.min(2,devicePixelRatio||1);tc.width=innerWidth*d;tc.height=innerHeight*d;tc._d=d}
+$('tclose').addEventListener('click',()=>{$('tree').style.display='none'});
+function w2s(p){return[(p[0]-tv.x)*tv.z+innerWidth/2,(p[1]-tv.y)*tv.z+innerHeight/2]}
+function drawTree(){if($('tree').style.display!=='block')return;const d=tc._d||1;tx.setTransform(d,0,0,d,0,0);tx.clearRect(0,0,innerWidth,innerHeight);
+ tx.lineWidth=1.5;for(const s of SK){const p=w2s(NP[s.id]);for(const r of s.req){const q=w2s(NP[r]);tx.strokeStyle=owned(s.id)?BR[s.bi].color:owned(r)?'#ffe9a8aa':'#ffffff22';tx.beginPath();tx.moveTo(q[0],q[1]);tx.lineTo(p[0],p[1]);tx.stroke()}}
+ const R=Math.max(5,13*tv.z);for(const s of SK){const p=w2s(NP[s.id]);if(p[0]<-30||p[1]<-30||p[0]>innerWidth+30||p[1]>innerHeight+30)continue;const c=BR[s.bi].color,o=owned(s.id),a=avail(s);
+  tx.beginPath();tx.arc(p[0],p[1],R,0,6.283);tx.fillStyle=o?c:a?'#1a1620':'#100e16';tx.fill();tx.lineWidth=a?3:1.5;tx.strokeStyle=o?'#fff':a?(S.ore>=s.cost?'#ffe9a8':c):'#ffffff33';tx.stroke();
+  if(s.world){tx.fillStyle=o?'#000':'#9bd48a';tx.font=(R*1.1)+'px sans-serif';tx.textAlign='center';tx.textBaseline='middle';tx.fillText('✿',p[0],p[1]+1)}
+  if(tv.z>.9){tx.fillStyle=o?'#fff':'#aaa';tx.font='11px sans-serif';tx.textAlign='center';tx.textBaseline='top';tx.fillText(s.name,p[0],p[1]+R+3)}
+  if(tsel===s.id){tx.beginPath();tx.arc(p[0],p[1],R+6,0,6.283);tx.strokeStyle='#fff';tx.lineWidth=1;tx.stroke()}}
+ tx.fillStyle='#fff';tx.font='13px sans-serif';tx.textAlign='center';BR.forEach((b,bi)=>{const p=w2s([Math.cos(bi*Math.PI/3-Math.PI/2)*40,Math.sin(bi*Math.PI/3-Math.PI/2)*40]);tx.fillStyle=b.color;tx.fillText(b.name,p[0],p[1])});
+ $('ttitle').textContent='스킬 '+Object.keys(S.sk).length+'/'+SK.length+' · 광물 '+fmt(S.ore)}
+function showInfo(id){tsel=id;const s=BYID[id];const o=owned(id),a=avail(s);
+ const reqTxt=s.req.filter(r=>!owned(r)).map(r=>BYID[r].name).join(', ');
+ $('tinfo').innerHTML='<button id="tbuy" '+((!a||S.ore<s.cost)?'disabled':'')+'>'+(o?'보유 중':'구매 '+fmt(s.cost))+'</button><b>'+s.name+'</b> <small>'+BR[s.bi].name+'</small><br>'+s.txt+(s.world?'<br>🌱 '+s.world:'')+(!o&&reqTxt?'<br><small>필요: '+reqTxt+'</small>':'');
+ const b=$('tbuy');b.disabled=o||!a||S.ore<s.cost;b.addEventListener('click',()=>{if(buySkill(id))showInfo(id)});drawTree()}
+function hitNode(x,y){let best=null,bd=1e9;const R=Math.max(14,16*tv.z);for(const s of SK){const p=w2s(NP[s.id]);const dd=Math.hypot(p[0]-x,p[1]-y);if(dd<R&&dd<bd){bd=dd;best=s.id}}return best}
+tc.addEventListener('wheel',e=>{e.preventDefault();tv.z=Math.max(.25,Math.min(2.5,tv.z*(1-e.deltaY*.001)));drawTree()},{passive:false});
+tc.addEventListener('pointerdown',e=>{tp.set(e.pointerId,[e.clientX,e.clientY]);if(tp.size===2){const[a,b]=[...tp.values()];tpinch=Math.hypot(a[0]-b[0],a[1]-b[1]);tz0=tv.z;tdrag=null;return}tdrag={x:e.clientX,y:e.clientY,vx:tv.x,vy:tv.y,m:false}});
+tc.addEventListener('pointermove',e=>{if(tp.has(e.pointerId))tp.set(e.pointerId,[e.clientX,e.clientY]);if(tp.size===2&&tpinch){const[a,b]=[...tp.values()];tv.z=Math.max(.25,Math.min(2.5,tz0*Math.hypot(a[0]-b[0],a[1]-b[1])/tpinch));drawTree();return}
+ if(tdrag){const dx=e.clientX-tdrag.x,dy=e.clientY-tdrag.y;if(Math.hypot(dx,dy)>6)tdrag.m=true;if(tdrag.m){tv.x=tdrag.vx-dx/tv.z;tv.y=tdrag.vy-dy/tv.z;drawTree()}}});
+tc.addEventListener('pointerup',e=>{tp.delete(e.pointerId);if(tp.size<2)tpinch=0;if(tdrag&&!tdrag.m){const id=hitNode(e.clientX,e.clientY);if(id)showInfo(id)}tdrag=null});
+tc.addEventListener('pointercancel',e=>{tp.delete(e.pointerId);tpinch=0;tdrag=null});
+addEventListener('resize',()=>{if($('tree').style.display==='block'){resizeTree();drawTree()}});
 
 // ---------- 입력 ----------
 const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let down=null,dragged=false,drillKick=0;
@@ -270,7 +308,7 @@ function tap(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamer
  const{v,crit}=clickValue();S.ore+=v;S.total+=v;drillKick=1;burst(crit?18:7,crit);
  const el=document.createElement('div');el.className='pop'+(crit?' crit':'');el.textContent='+'+fmt(v);el.style.left=(x-18+(Math.random()-.5)*40)+'px';el.style.top=(y-40)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),800);
  $('hint').style.opacity=0;hud();if(!tap.t){tap.t=setTimeout(()=>{tap.t=0;syncShop();save()},250)}}
-addEventListener('keydown',e=>{if(e.key==='1')buy('pow');if(e.key==='2')buy('crit');if(e.key==='3')buy('drone');if(e.key==='4')buy('combo')});
+
 addEventListener('resize',()=>{r.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight);setCam()});
 document.addEventListener('visibilitychange',save);
 
@@ -279,16 +317,18 @@ let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps')
 let simT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;simT+=dt;
  drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
- for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,S.lv.drone));const rr=(9+(k%2)*2.5)*DS/2;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
+ for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,AG.drone));const rr=(9+(k%2)*2.5)*DS/2;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
   const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3*DS/2+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
  stepParticles(dt);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  r.info.autoReset=false;r.info.reset();comp.render();
  frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+(r.info.render.triangles/1000|0)+'k tri · '+r.info.render.calls+' calls/frame · props '+props.length+' · 상자 '+(N*N+bodyCount);window.__fps=f}}
 requestAnimationFrame(loop);window.__ready=true;const drillScreen=()=>{const v=new THREE.Vector3();hit.getWorldPosition(v);v.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
-window.__td={props:props.length,inst:N*N+bodyCount,S,tap:()=>tap(...drillScreen()),N,frac,buy};
+window.__td={openTree,SK,AG,props:props.length,inst:N*N+bodyCount,S,tap:()=>tap(...drillScreen()),N,frac,buySkill};
+if(Q.get('tree')){const n=+Q.get('tree');for(let g=0;g<n;g++){const s=nextSkill();if(!s)break;S.sk[s.id]=1}recompute();S.ore=3000;syncShop();openTree();const nn=nextSkill();if(nn)showInfo(nn.id)}
 if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*.5);return S.ore===n})();out.missIgnored=miss;
  const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
- S.ore=1e6;const before={...S.lv};for(const k of ['pow','crit','drone','combo'])buy(k);out.bought=Object.keys(S.lv).every(k=>S.lv[k]===before[k]+1);out.drones=drones.length;out.shopRows=document.querySelectorAll('.up').length;
- S.ore=0;buy('drone');out.noMoneyBlocked=S.lv.drone===1;
+ S.ore=1e9;const n0=Object.keys(S.sk).length;out.lockedBlocked=!buySkill('mine4');out.b1=buySkill('mine1');out.b2=buySkill('mine2');out.b3=buySkill('mine3');out.b4=buySkill('mine4');out.powOk=AG.pow===6;out.skills=Object.keys(S.sk).length-n0;out.count=SK.length;
+ let g=0;while(g++<200){const s=nextSkill();if(!s)break;S.ore=1e12;buySkill(s.id)}out.allBought=Object.keys(S.sk).length===SK.length;out.drones=drones.length;out.drAG=AG.drone;out.fracMax=+frac().toFixed(3);
+ S.ore=0;out.noMoneyBlocked=!buySkill('mine1');S.sk={};recompute();
  out.bit=(()=>{const b=new THREE.Box3().setFromObject(bit);return [bit.children.length,b.min.y.toFixed(1),b.max.y.toFixed(1),bit.visible]})();out.err=window.__err||null;const e=document.createElement('pre');e.id='testout';e.textContent=JSON.stringify(out);document.body.appendChild(e)}
 </script></body></html>
