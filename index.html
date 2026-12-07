@@ -18,6 +18,9 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;position
 .pop{position:fixed;font-size:17px;color:#ffe9a8;text-shadow:0 1px 0 #000,0 0 6px #ff9a3a;pointer-events:none;z-index:4;animation:pp .8s ease-out forwards}
 .pop.crit{font-size:26px;color:#fff3b0}
 @keyframes pp{to{transform:translateY(-60px);opacity:0}}
+@keyframes up1{0%{opacity:0;transform:translate(-50%,0) scale(.8)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-46px) scale(1)}}
+.upop{position:fixed;font-size:13px;color:#d6ffb0;text-shadow:0 1px 0 #000,0 0 5px #3a8f2a;pointer-events:none;z-index:4;opacity:0;white-space:nowrap}
+.upop.go{animation:up1 1.1s ease-out forwards}
 #fps{position:fixed;left:8px;top:48px;font-size:11px;color:#9f9;z-index:5;display:none}
 #hint{white-space:nowrap;position:fixed;left:50%;bottom:60px;transform:translateX(-50%);font-size:15px;color:#ffe9a8;text-shadow:0 1px 0 #000;z-index:3;pointer-events:none;transition:opacity 1s}
 button{font-family:inherit;touch-action:manipulation}.up,.chip,.ib{touch-action:manipulation}
@@ -237,13 +240,15 @@ setCam();
 
 // ---------- 게임 규칙 (클릭 소득만, 방치 소득 없음) ----------
 const fmt=n=>{if(!isFinite(n))return'∞';if(n<1e4)return Math.floor(n)+'';const u=['','K','M','B','T','Qa','Qi','Sx'];let i=0;while(n>=1000&&i<u.length-1){n/=1000;i++}return(n<10?n.toFixed(2):n<100?n.toFixed(1):n.toFixed(0))+u[i]};
-const AG={auto:0,pow:0,cmul:0,crit:.03,critm:8,ws:0,all:0,gm:GENS.map(()=>1),drone:0};
+const AG={auto:0,pow:0,cmul:0,crit:.03,critm:8,ws:0,all:0,gm:GENS.map(()=>1),gc:GENS.map(()=>1),gl:GENS.map(()=>0),drone:0};
 const PROD=.7,GROW=1.15,MS=[10,25,50,100,150,200];
-function recompute(){let p=0,cm=0,c=.03,y=8,au=0,w=0,al=0;const gm=GENS.map(()=>1);for(const s of SK){if(!S.sk[s.id])continue;const e=s.eff;p+=e.pow||0;cm+=e.cmul||0;c+=e.crit||0;y+=e.critm||0;au+=e.auto||0;al+=e.all||0;if(e.gen!=null)gm[e.gen]*=2;if(e.ws&&s.br!=='civ'&&s.br!=='mine')w++}
- AG.pow=p;AG.cmul=cm;AG.crit=Math.min(.6,c);AG.critm=y;AG.auto=au;AG.all=al;AG.gm=gm;AG.ws=Math.min(1,w/40);AG.drone=Math.min(8,S.g.filter(x=>x>0).length+Math.floor((S.g[0]||0)/10))}
-const gCost=(i,n)=>GENS[i].base*Math.pow(GROW,n);
+function recompute(){let p=0,cm=0,c=.03,y=8,au=0,w=0,al=0;const gm=GENS.map(()=>1),gc=GENS.map(()=>1),gl=GENS.map(()=>0);for(const s of SK){if(!S.sk[s.id])continue;const e=s.eff;p+=e.pow||0;cm+=e.cmul||0;c+=e.crit||0;y+=e.critm||0;au+=e.auto||0;al+=e.all||0;if(e.gen!=null){const kd=e.kind;if(kd===0)gm[e.gen]*=2;else if(kd===1)gm[e.gen]*=1.5;else if(kd===2)gc[e.gen]*=.9;else gl[e.gen]=1}if(e.ws)w++}
+ AG.pow=p;AG.cmul=cm;AG.crit=Math.min(.6,c);AG.critm=y;AG.auto=au;AG.all=al;AG.gm=gm;AG.gc=gc;AG.gl=gl;AG.ws=Math.min(1,w/50);AG.drone=Math.min(8,S.g.filter(x=>x>0).length+Math.floor((S.g[0]||0)/10))}
+const gCost=(i,n)=>GENS[i].base*Math.pow(GROW,n)*AG.gc[i];
+const linkM=i=>AG.gl[i]?1+.01*(S.g[i>0?i-1:1]||0):1;
 const msMult=n=>Math.pow(2,MS.filter(m=>n>=m).length);
-const passive=()=>{let r=0;for(let i=0;i<GENS.length;i++)if(S.g[i])r+=S.g[i]*GENS[i].out*msMult(S.g[i])*AG.gm[i];return r*PROD*(1+AG.all)};
+const genPS=i=>S.g[i]?S.g[i]*GENS[i].out*msMult(S.g[i])*AG.gm[i]*linkM(i)*PROD*(1+AG.all):0;
+const passive=()=>{let r=0;for(let i=0;i<GENS.length;i++)if(S.g[i])r+=S.g[i]*GENS[i].out*msMult(S.g[i])*AG.gm[i]*linkM(i);return r*PROD*(1+AG.all)};
 recompute();
 let combo=0,lastTap=0;
 const baseClick=()=>(1+AG.pow)*(1+AG.cmul)*(1+.0002*passive());
@@ -269,7 +274,7 @@ function syncShop(){const el=$('shop');
  sCard.className='up'+(s&&S.ore>=s.cost?' can':' off');sCard.innerHTML=s?'<b>다음 스킬 · '+s.item+'</b> <span>'+fmt(s.cost)+'</span><br><small>'+s.txt+'</small>':'<b>모든 스킬 완료</b>';
  tCard.innerHTML='<b>스킬 트리 '+n+'/'+SK.length+'</b>';
  GENS.forEach((g,i)=>{const d=gcards[i],c=gCost(i,S.g[i]);if(S.g[i]>0||S.ore>=c*.4)S.rv[i]=1;if(!S.rv[i]){d.style.display='none';return}d.style.display='block';
-  const nx=MS.find(m=>m>S.g[i]);const per=g.out*msMult(S.g[i]||1)*AG.gm[i]*PROD*(1+AG.all);
+  const nx=MS.find(m=>m>S.g[i]);const per=g.out*msMult(S.g[i]||1)*AG.gm[i]*linkM(i)*PROD*(1+AG.all);
   d.className='up gen'+(S.ore>=c?' can':' off');
   d.innerHTML='<b>'+g.name+' x'+S.g[i]+'</b> <span>'+fmt(c)+'</span><br><small>개당 +'+(per<10?per.toFixed(2):fmt(per))+'/초'+(nx?' · x2까지 '+(nx-S.g[i])+'개':'')+'</small>'})}
 function stageOf(f){return f<.33?['1단계 · 붉은 황무지','드릴을 눌러 광물을 모으세요']:f<.66?['2단계 · 이끼와 호수','땅이 푸르게 변하고 있어요']:f<.999?['3단계 · 숲','숲이 번지는 중']:['4단계 · 푸른 행성','완성. 계속 채굴해도 좋아요']}
@@ -278,7 +283,7 @@ function skyFor(f){const a=new THREE.Color(0xd9a37a).lerp(new THREE.Color(0x7fc0
  const g=skyG.createLinearGradient(0,0,0,256);g.addColorStop(0,'#'+a.getHexString());g.addColorStop(1,'#'+b.getHexString());skyG.fillStyle=g;skyG.fillRect(0,0,2,256);skyTex.needsUpdate=true;sc.fog.color.copy(b);
  sun.color.setHex(0xffc79a).lerp(new THREE.Color(0xfff2dc),Math.min(1,f*1.3));hemi.groundColor.setHex(0x6a4a3a).lerp(new THREE.Color(0x58704a),f)}
 let skyF=-1;
-const GATE=new Map([[FL,'soil8'],[T1,'soil12'],[T2,'soil14'],[T3,'soil19']]);
+const GATE=new Map([[FL,'air2'],[T1,'air9'],[T2,'water2'],[T3,'water5']]);
 const gateOk=p=>{const g=GATE.get(p.src);return !g||!!S.sk[g]};
 function applyGreen(dt){const f=frac();const want=Math.floor(f*N*N);let changed=false;
  while(greenN<want&&greenN<N*N){const i=ord[greenN];target[i]=1;activeN.push(i);greenN++}
@@ -309,9 +314,9 @@ let rstArm=0;$('trst').addEventListener('click',()=>{const n=Date.now();if(n-rst
 // ---------- 스킬 트리 UI (별자리 지도) ----------
 const NP={};{
  // 나무 모양: 가운데 줄기(채굴)에서 양쪽으로 가지(계통)가 위로 갈라져 올라감
- const COL={mine:[0,0],water:[-300,3],air:[300,3],soil:[-600,5],civ:[600,5],eco:[-900,7]};
+ const COL={mine:[0,0],air:[300,3],water:[-300,5],civ:[600,8],soil:[-600,10],eco:[0,16]};
  for(const b of BR){const [cx,r0]=COL[b.id];for(let k=1;k<=24;k++){const[u,v]=LOC[k];NP[b.id+k]=[cx+u*68,-(r0+v)*76]}}
- NP.civ24=[0,Math.min(...['water24','air24','soil24','eco24','civ23'].map(i=>NP[i][1]))-110]}
+ }
 const tc=$('tcv'),tx=tc.getContext('2d');let tv={x:0,y:-420,z:.6},tsel=null,tdrag=null,tp=new Map(),tpinch=0,tz0=1;
 document.fonts&&document.fonts.load('13px G','채굴').then(()=>drawTree());
 function openTree(){$('tree').style.display='block';resizeTree();drawTree()}
@@ -401,12 +406,20 @@ const auM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'varying vec2 v;uniform float t;void main(){float a=smoothstep(0.,.25,v.y)*(1.-smoothstep(.55,1.,v.y));float w=.55+.45*sin(v.x*14.+t*1.3)*sin(v.x*5.-t*.7);vec3 c=mix(vec3(.1,.85,.5),vec3(.5,.25,.95),v.y);gl_FragColor=vec4(c,a*w*.5);}'});
 const aurora=new THREE.Group();for(let k=0;k<2;k++){const m=new THREE.Mesh(new THREE.PlaneGeometry(N*1.6,N*.35,48,1),auM);m.position.set((k-1)*N*.25,N*.5,-N*.9-k*N*.15);m.rotation.y=(k-1)*.18;aurora.add(m)}aurora.visible=false;sc.add(aurora);
-function stepWorld(dt,t){const a=S.sk;wTex.offset.set(t*.01,t*.006);wMat.opacity=.38+.06*Math.sin(t*1.3);aurora.visible=!!a.air14;if(aurora.visible){auM.uniforms.t.value=t;aurora.position.y=Math.sin(t*.3)*1.5}clouds.visible=!!a.air7;if(clouds.visible)for(const g of clouds.children){g.position.x+=dt*1.2;if(g.position.x>N*.8)g.position.x=-N*.8}
- rain.visible=!!a.air11;if(rain.visible){const sp=a.air12?36:20;for(let i=0;i<RN;i++){rp[i*3+1]-=sp*dt;if(rp[i*3+1]<0)rp[i*3+1]=N*.5}rg.attributes.position.needsUpdate=true;rg.setDrawRange(0,a.air12?RN:RN/2)}
- const nb=a.eco4?14:a.eco3?7:0,nr=a.eco9?8:a.eco8?4:0;let bi=0,ri=0;
+function stepWorld(dt,t){const a=S.sk;wTex.offset.set(t*.01,t*.006);wMat.opacity=.38+.06*Math.sin(t*1.3);aurora.visible=!!a.air20;if(aurora.visible){auM.uniforms.t.value=t;aurora.position.y=Math.sin(t*.3)*1.5}clouds.visible=!!a.air5;if(clouds.visible)for(const g of clouds.children){g.position.x+=dt*1.2;if(g.position.x>N*.8)g.position.x=-N*.8}
+ rain.visible=!!a.air12;if(rain.visible){const sp=a.air15?36:20;for(let i=0;i<RN;i++){rp[i*3+1]-=sp*dt;if(rp[i*3+1]<0)rp[i*3+1]=N*.5}rg.attributes.position.needsUpdate=true;rg.setDrawRange(0,a.air15?RN:RN/2)}
+ const nb=a.water12?14:a.water9?7:0,nr=a.civ5?8:a.civ2?4:0;let bi=0,ri=0;
  for(const g of flies){const k=g.userData.k;if(g.userData.type==='b'){g.visible=k<nb;if(!g.visible)continue;const r=N*.12+hash(k,2,2)*N*.2,w=.25+hash(k,3,3)*.3,ang=t*w+k;g.position.set(Math.cos(ang)*r,base+3+Math.sin(t*2+k)*1.5,Math.sin(ang*1.1)*r);g.rotation.y=-ang}
   else{g.visible=k<nr;if(!g.visible)continue;const r=N*.25+hash(k,4,4)*N*.15,ang=-t*(.12+hash(k,5,5)*.1)+k*2;g.position.set(Math.cos(ang)*r,N*.22+Math.sin(t*.7+k)*3,Math.sin(ang)*r);g.rotation.y=-ang+Math.PI/2}
   const f=Math.sin(t*(g.userData.type==='b'?14:5)+k)*.9;g.children[0].rotation.z=f;g.children[1].rotation.z=-f}}
+
+// 유닛 머리 위 +숫자 (드론마다 약 1.3초 간격으로 합산 표시, 풀 24개 재사용)
+const UPOOL=[];for(let i=0;i<24;i++){const d=document.createElement('div');d.className='upop';document.body.appendChild(d);UPOOL.push(d)}let upi=0;const PV3=new THREE.Vector3();
+function unitPop(d,k,dt){d.userData.tp=(d.userData.tp==null?k*.17:d.userData.tp)-dt;if(d.userData.tp>0||document.hidden)return;d.userData.tp=1.3;
+ const owned=[];for(let i=0;i<GENS.length;i++)if(S.g[i]>0)owned.push(i);if(!owned.length)return;const nd=drones.length,nt=owned.length;let sum=0;
+ if(nt>=nd){for(let j=k;j<nt;j+=nd)sum+=genPS(owned[j])}else{const ti=owned[k%nt];let share=0;for(let j=0;j<nd;j++)if(j%nt===k%nt)share++;sum=genPS(ti)/share}
+ sum*=1.3;if(sum<=0)return;PV3.copy(d.position);PV3.y+=2.4*DS/2+1;PV3.project(cam);if(PV3.z>1||Math.abs(PV3.x)>1.05||Math.abs(PV3.y)>1.05)return;
+ const e=UPOOL[upi++%UPOOL.length];e.classList.remove('go');void e.offsetWidth;e.textContent='+'+(sum<10?sum.toFixed(1):fmt(sum));e.style.left=((PV3.x+1)/2*innerWidth)+'px';e.style.top=((1-PV3.y)/2*innerHeight)+'px';e.classList.add('go')}
 
 // ---------- 루프 ----------
 let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps');if(Q.get('fps'))fpsEl.style.display='block';
@@ -414,7 +427,7 @@ let simT=0,autoT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;simT+=dt;
  drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
  for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,AG.drone));const rr=(9+(k%2)*2.5)*DS/2;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
-  const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3*DS/2+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
+  const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3*DS/2+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a;unitPop(d,k,dt)}
  {const pa=passive(),ac=AG.auto*baseClick();const rate=pa+ac;if(rate>0&&!document.hidden){const g=rate*dt;S.ore+=g;S.total+=g;autoT+=dt;if(autoT>.5){autoT=0;if(AG.auto>0||pa>0)burst(2,false);hud();syncShop()}}}
  stepParticles(dt);stepWorld(dt,simT);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  r.info.autoReset=false;r.info.reset();comp.render();
