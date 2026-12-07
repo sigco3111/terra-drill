@@ -247,6 +247,8 @@ function skyFor(f){const a=new THREE.Color(0xd9a37a).lerp(new THREE.Color(0x7fc0
  const g=skyG.createLinearGradient(0,0,0,256);g.addColorStop(0,'#'+a.getHexString());g.addColorStop(1,'#'+b.getHexString());skyG.fillStyle=g;skyG.fillRect(0,0,2,256);skyTex.needsUpdate=true;sc.fog.color.copy(b);
  sun.color.setHex(0xffc79a).lerp(new THREE.Color(0xfff2dc),Math.min(1,f*1.3));hemi.groundColor.setHex(0x6a4a3a).lerp(new THREE.Color(0x58704a),f)}
 let skyF=-1;
+const GATE=new Map([[FL,'soil8'],[T1,'soil12'],[T2,'soil14'],[T3,'soil19']]);
+const gateOk=p=>{const g=GATE.get(p.src);return !g||!!S.sk[g]};
 function applyGreen(dt){const f=frac();const want=Math.floor(f*N*N);let changed=false;
  while(greenN<want&&greenN<N*N){const i=ord[greenN];target[i]=1;activeN.push(i);greenN++}
  // 한 프레임에 전환되는 칸 수 제한 (부드럽게 번지도록)
@@ -254,13 +256,13 @@ function applyGreen(dt){const f=frac();const want=Math.floor(f*N*N);let changed=
  if(changed)capFlush();
  for(const p of props){let ch=false;
   if(p.kill!=null&&p.vis&&green[p.i]>=p.kill){p.vis=false;ch=true}
-  if(p.need!=null&&!p.vis&&green[p.i]>=p.need&&f>0&&p.t<1&&!p.done){p.vis=true;p.t=0;p.cur=0;p.done=1;ch=true}
+  if(p.need!=null&&!p.vis&&green[p.i]>=p.need&&f>0&&p.t<1&&!p.done&&gateOk(p)){p.vis=true;p.t=0;p.cur=0;p.done=1;ch=true}
   if(p.vis&&p.t<1&&p.need!=null){p.t=Math.min(1,p.t+dt*1.8);const e=1-Math.pow(1-p.t,3);p.cur=Math.max(.01,p.s*e*(1+.25*Math.sin(p.t*3.14)));ch=true}
   if(ch)setProp(p)}
  if(Math.abs(f-skyF)>.01){skyF=f;skyFor(f)}}
 // 저장된 진행도를 바로 반영
 {const w=Math.floor(frac()*N*N);for(let k=0;k<w;k++){const i=ord[k];green[i]=1;target[i]=1;capSet(i,colorOf(i,1))}greenN=w;capFlush();
- for(const p of props){if(p.need!=null&&green[p.i]>=p.need){p.vis=true;p.t=1;p.cur=p.s;p.done=1}if(p.kill!=null&&green[p.i]>=p.kill)p.vis=false;setProp(p)}
+ for(const p of props){if(p.need!=null&&green[p.i]>=p.need&&gateOk(p)){p.vis=true;p.t=1;p.cur=p.s;p.done=1}if(p.kill!=null&&green[p.i]>=p.kill)p.vis=false;setProp(p)}
  skyFor(frac());skyF=frac()}
 for(let k=0;k<AG.drone;k++)addDrone(k);hud();syncShop();
 
@@ -312,6 +314,26 @@ function tap(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamer
 addEventListener('resize',()=>{r.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight);setCam()});
 document.addEventListener('visibilitychange',save);
 
+
+// ---------- 스킬로 열리는 하늘/생명 연출 ----------
+const WLD=new THREE.Group();sc.add(WLD);
+const cloudM=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x555560});const clouds=new THREE.Group();
+for(let c=0;c<Math.round(10*N/96);c++){const g=new THREE.Group();const n=3+Math.floor(hash(c,5,5)*3);for(let k=0;k<n;k++){const m=new THREE.Mesh(new THREE.BoxGeometry(6+hash(c,k,1)*6,2.2,4+hash(c,k,2)*4),cloudM);m.position.set(k*5-n*2.5,hash(c,k,3)*1.5,hash(c,k,4)*4);g.add(m)}
+ g.position.set((hash(c,1,9)-.5)*N*1.4,N*.38+hash(c,2,9)*N*.12,(hash(c,3,9)-.5)*N*1.4);clouds.add(g)}
+clouds.visible=false;WLD.add(clouds);
+const RN=1800;const rg=new THREE.BufferGeometry();const rp=new Float32Array(RN*3);for(let i=0;i<RN;i++){rp[i*3]=(Math.random()-.5)*N;rp[i*3+1]=Math.random()*N*.5;rp[i*3+2]=(Math.random()-.5)*N}
+rg.setAttribute('position',new THREE.BufferAttribute(rp,3));const rain=new THREE.Points(rg,new THREE.PointsMaterial({color:0xbfe6ff,size:.35,transparent:true,opacity:.7,depthWrite:false}));rain.visible=false;rain.frustumCulled=false;WLD.add(rain);
+const bfM=new THREE.MeshBasicMaterial({color:0xffb347,side:THREE.DoubleSide}),birdM=new THREE.MeshBasicMaterial({color:0x2a2a30,side:THREE.DoubleSide});
+function mkFly(mat,sz){const g=new THREE.Group();for(const s of[-1,1]){const w=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz*.7),mat);w.position.x=s*sz*.5;w.userData.s=s;g.add(w)}return g}
+const flies=[];for(let k=0;k<14;k++){const g=mkFly(new THREE.MeshBasicMaterial({color:new THREE.Color().setHSL(.05+hash(k,1,1)*.8,.9,.6),side:THREE.DoubleSide}),1.2);g.visible=false;g.userData={k,type:'b'};WLD.add(g);flies.push(g)}
+for(let k=0;k<8;k++){const g=mkFly(birdM,2);g.visible=false;g.userData={k,type:'r'};WLD.add(g);flies.push(g)}
+function stepWorld(dt,t){const a=S.sk;clouds.visible=!!a.air7;if(clouds.visible)for(const g of clouds.children){g.position.x+=dt*1.2;if(g.position.x>N*.8)g.position.x=-N*.8}
+ rain.visible=!!a.air11;if(rain.visible){const sp=a.air12?36:20;for(let i=0;i<RN;i++){rp[i*3+1]-=sp*dt;if(rp[i*3+1]<0)rp[i*3+1]=N*.5}rg.attributes.position.needsUpdate=true;rg.setDrawRange(0,a.air12?RN:RN/2)}
+ const nb=a.eco4?14:a.eco3?7:0,nr=a.eco9?8:a.eco8?4:0;let bi=0,ri=0;
+ for(const g of flies){const k=g.userData.k;if(g.userData.type==='b'){g.visible=k<nb;if(!g.visible)continue;const r=N*.12+hash(k,2,2)*N*.2,w=.25+hash(k,3,3)*.3,ang=t*w+k;g.position.set(Math.cos(ang)*r,base+3+Math.sin(t*2+k)*1.5,Math.sin(ang*1.1)*r);g.rotation.y=-ang}
+  else{g.visible=k<nr;if(!g.visible)continue;const r=N*.25+hash(k,4,4)*N*.15,ang=-t*(.12+hash(k,5,5)*.1)+k*2;g.position.set(Math.cos(ang)*r,N*.22+Math.sin(t*.7+k)*3,Math.sin(ang)*r);g.rotation.y=-ang+Math.PI/2}
+  const f=Math.sin(t*(g.userData.type==='b'?14:5)+k)*.9;g.children[0].rotation.z=f;g.children[1].rotation.z=-f}}
+
 // ---------- 루프 ----------
 let last=performance.now(),acc=0,frames=0,fpsT=last,minDt=0;const fpsEl=$('fps');if(Q.get('fps'))fpsEl.style.display='block';
 let simT=0;
@@ -319,11 +341,12 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000
  drillKick=Math.max(0,drillKick-dt*5);bit.rotation.y+=dt*(4+drillKick*30);bit.position.y=1.0-drillKick*.5;dg.position.y=base;dg.scale.set(DS,DS*(1-drillKick*.03),DS);
  for(const d of drones){const k=d.userData.k;const a=simT*.7+k*(6.283/Math.max(1,AG.drone));const rr=(9+(k%2)*2.5)*DS/2;const x=dg.position.x+Math.cos(a)*rr,z=dg.position.z+Math.sin(a)*rr;
   const gx=Math.max(0,Math.min(N-1,Math.round(x+N/2-.5))),gz=Math.max(0,Math.min(N-1,Math.round(z+N/2-.5)));d.position.set(x,surfY(gx+gz*N)+3*DS/2+Math.sin(simT*2+k)*.3,z);d.rotation.y=-a}
- stepParticles(dt);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
+ stepParticles(dt);stepWorld(dt,simT);applyGreen(dt);lamp.intensity=26+Math.sin(simT*3)*4+drillKick*40;
  r.info.autoReset=false;r.info.reset();comp.render();
  frames++;if(t-fpsT>1000){const f=frames*1000/(t-fpsT);frames=0;fpsT=t;fpsEl.textContent=f.toFixed(0)+' fps · '+N+'x'+N+' · '+(r.info.render.triangles/1000|0)+'k tri · '+r.info.render.calls+' calls/frame · props '+props.length+' · 상자 '+(N*N+bodyCount);window.__fps=f}}
 requestAnimationFrame(loop);window.__ready=true;const drillScreen=()=>{const v=new THREE.Vector3();hit.getWorldPosition(v);v.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};
 window.__td={openTree,SK,AG,props:props.length,inst:N*N+bodyCount,S,tap:()=>tap(...drillScreen()),N,frac,buySkill};
+if(Q.get('sk')){for(const id of Q.get('sk').split(','))if(BYID[id])S.sk[id]=1;recompute()}
 if(Q.get('tree')){const n=+Q.get('tree');for(let g=0;g<n;g++){const s=nextSkill();if(!s)break;S.sk[s.id]=1}recompute();S.ore=3000;syncShop();openTree();const nn=nextSkill();if(nn)showInfo(nn.id)}
 if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*.5);return S.ore===n})();out.missIgnored=miss;
  const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
