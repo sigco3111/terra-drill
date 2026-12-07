@@ -26,8 +26,8 @@ button{font-family:inherit}
 #tclose{position:absolute;right:10px;top:10px;border:1px solid #b8923f;background:#14100d;color:#ffe9a8;padding:8px 14px;font-size:14px}
 #tinfo{position:absolute;left:0;right:0;bottom:0;padding:12px 12px 14px;background:linear-gradient(#1a1626f2,#0d0a14f8);border-top:1px solid #b8923f;color:#e8e2d0;font-size:13px;line-height:1.5;min-height:92px}
 #tinfo b{color:#e8c46a;font-size:15px}#tbuy{float:right;border:1px solid #ffe9a8;background:#3a2c14;color:#ffe9a8;padding:8px 16px;font-size:14px}#tbuy:disabled{opacity:.4}
-#inv{position:absolute;left:10px;right:10px;top:80px;bottom:140px;overflow:auto;background:#14100df5;border:1px solid #b8923f;display:none;padding:8px;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;z-index:2}
-#inv[style*="block"]{display:grid!important}.ib{border:2px solid;border-radius:8px;background:#1d1830;padding:4px;text-align:center;font-size:10px;line-height:1.2}.ib img{width:44px;height:44px;display:block;margin:0 auto 2px}
+#inv{position:absolute;left:10px;right:10px;top:150px;max-height:34%;overflow:auto;background:#14100df5;border:1px solid #b8923f;display:none;padding:8px;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px;scrollbar-width:thin;scrollbar-color:#b8923f #14100d;z-index:2}
+#inv[style*="block"]{display:grid!important}.ib{border:1.5px solid;border-radius:6px;background:#1d1830;padding:2px;text-align:center;font-size:8px;line-height:1.15;overflow:hidden}.ib img{width:28px;height:28px;display:block;margin:0 auto}
 .ti{width:54px;height:54px;border:2px solid;border-radius:10px;background:#1d1830;padding:3px;float:left;margin-right:10px}.tn{margin-bottom:2px}.tw{color:#8be07a}
 #chips{position:absolute;left:10px;top:76px;width:calc(100% - 150px);display:flex;flex-wrap:wrap;gap:5px;z-index:1}.chip{border:1px solid;border-radius:14px;background:#14100dd8;padding:3px 9px;font-size:12px;white-space:nowrap}.chip small{opacity:.7}
 #ttitle{position:absolute;left:12px;top:12px;color:#e8c46a;font-size:14px}
@@ -283,10 +283,10 @@ let rstArm=0;$('trst').addEventListener('click',()=>{const n=Date.now();if(n-rst
 // ---------- 스킬 트리 UI (별자리 지도) ----------
 const NP={};{
  // 나무 모양: 가운데 줄기(채굴)에서 양쪽으로 가지(계통)가 위로 갈라져 올라감
- const COL={mine:[0,0],water:[-210,3],air:[210,3],soil:[-420,5],civ:[420,5],eco:[-630,7]};
- for(const b of BR){const [cx,r0]=COL[b.id];for(let k=1;k<=24;k++){const[u,v]=LOC[k];NP[b.id+k]=[cx+u*46,-(r0+v)*52]}}
+ const COL={mine:[0,0],water:[-300,3],air:[300,3],soil:[-600,5],civ:[600,5],eco:[-900,7]};
+ for(const b of BR){const [cx,r0]=COL[b.id];for(let k=1;k<=24;k++){const[u,v]=LOC[k];NP[b.id+k]=[cx+u*68,-(r0+v)*76]}}
  NP.civ24=[0,Math.min(...['water24','air24','soil24','eco24','civ23'].map(i=>NP[i][1]))-110]}
-const tc=$('tcv'),tx=tc.getContext('2d');let tv={x:0,y:-350,z:.55},tsel=null,tdrag=null,tp=new Map(),tpinch=0,tz0=1;
+const tc=$('tcv'),tx=tc.getContext('2d');let tv={x:0,y:-420,z:.6},tsel=null,tdrag=null,tp=new Map(),tpinch=0,tz0=1;
 document.fonts&&document.fonts.load('13px G','채굴').then(()=>drawTree());
 function openTree(){$('tree').style.display='block';resizeTree();drawTree()}
 function resizeTree(){const d=Math.min(2,devicePixelRatio||1);tc.width=innerWidth*d;tc.height=innerHeight*d;tc._d=d}
@@ -324,7 +324,7 @@ function showInfo(id){tsel=id;const s=BYID[id];const o=owned(id),a=avail(s);cons
  const b=$('tbuy');b.textContent=o?'보유 중':'구매 '+fmt(s.cost);b.disabled=o||!a||S.ore<s.cost;b.addEventListener('click',()=>{if(buySkill(id))showInfo(id)});drawTree()}
 function showInv(){const el=$('inv');if(el.style.display==='block'){el.style.display='none';return}el.innerHTML='';const own=SK.filter(s=>owned(s.id));
  if(!own.length)el.innerHTML='<p style="padding:12px;color:#aaa">아직 얻은 아이템이 없습니다. 스킬을 구매하면 아이템을 얻습니다.</p>';
- for(const s of own){const d=document.createElement('div');d.className='ib';d.style.borderColor=RAR[s.rar][1];d.innerHTML='<img src="assets/icons/'+s.icon+'.png"><span>'+s.item+'</span>';d.addEventListener('click',()=>{el.style.display='none';const p=NP[s.id];tv.x=p[0];tv.y=p[1];tv.z=Math.max(tv.z,1);showInfo(s.id)});el.appendChild(d)}el.style.display='block'}
+ for(const s of own){const d=document.createElement('div');d.className='ib';d.style.borderColor=RAR[s.rar][1];d.innerHTML='<img src="assets/icons/'+s.icon+'.png">';d.title=s.item;d.addEventListener('click',()=>{el.style.display='none';const p=NP[s.id];tv.x=p[0];tv.y=p[1];tv.z=Math.max(tv.z,1);showInfo(s.id)});el.appendChild(d)}el.style.display='block'}
 function hitNode(x,y){let best=null,bd=1e9;const R=Math.max(14,16*tv.z);for(const s of SK){const p=w2s(NP[s.id]);const dd=Math.hypot(p[0]-x,p[1]-y);if(dd<R&&dd<bd){bd=dd;best=s.id}}return best}
 tc.addEventListener('wheel',e=>{e.preventDefault();tv.z=Math.max(.25,Math.min(2.5,tv.z*(1-e.deltaY*.001)));drawTree()},{passive:false});
 tc.addEventListener('pointerdown',e=>{tp.set(e.pointerId,[e.clientX,e.clientY]);if(tp.size===2){const[a,b]=[...tp.values()];tpinch=Math.hypot(a[0]-b[0],a[1]-b[1]);tz0=tv.z;tdrag=null;return}tdrag={x:e.clientX,y:e.clientY,vx:tv.x,vy:tv.y,m:false}});
@@ -386,7 +386,7 @@ requestAnimationFrame(loop);window.__ready=true;const drillScreen=()=>{const v=n
 window.__td={openTree,SK,AG,props:props.length,inst:N*N+bodyCount,S,tap:()=>tap(...drillScreen()),N,frac,buySkill};
 if(Q.get('sk')){for(const id of Q.get('sk').split(','))if(BYID[id])S.sk[id]=1;recompute()}
 if(Q.get('tz')){tv.z=+Q.get('tz');tv.y=+(Q.get('ty')||-420)}
-if(Q.get('tree')){const n=+Q.get('tree');for(let g=0;g<n;g++){const s=nextSkill();if(!s)break;S.sk[s.id]=1}recompute();S.ore=3000;syncShop();openTree();const nn=nextSkill();if(nn)showInfo(nn.id)}
+if(Q.get('tree')){const n=+Q.get('tree');for(let g=0;g<n;g++){const s=nextSkill();if(!s)break;S.sk[s.id]=1}recompute();S.ore=3000;syncShop();openTree();const nn=nextSkill();if(nn)showInfo(nn.id);if(Q.get('inv'))showInv()}
 if(Q.get('test')){const out={};const miss=(()=>{const n=S.ore;tap(5,innerHeight*.5);return S.ore===n})();out.missIgnored=miss;
  const o0=S.ore;for(let k=0;k<20;k++)tap(...drillScreen());out.taps=S.ore-o0;out.totalGrew=S.total>0;
  S.ore=1e9;const n0=Object.keys(S.sk).length;out.lockedBlocked=!buySkill('mine4');out.b1=buySkill('mine1');out.b2=buySkill('mine2');out.b3=buySkill('mine3');out.b4=buySkill('mine4');out.powOk=AG.pow===6;out.skills=Object.keys(S.sk).length-n0;out.count=SK.length;
